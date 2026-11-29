@@ -1,0 +1,14 @@
+# Repository layer — akan diisi bertahap per fitur
+
+Setiap Repository akan:
+- Berkomunikasi dengan ApiService (remote)
+- Mengembalikan hasil sebagai Flow atau suspend fun
+- Tidak ada Room/SQLite (data sepenuhnya dari REST API)
+
+Contoh file yang akan dibuat:
+- AuthRepository.kt
+- PelangganRepository.kt
+- KendaraanRepository.kt
+- ServisRepository.kt
+- SparepartRepository.kt
+- UserRepository.kt
