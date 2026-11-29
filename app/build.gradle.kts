@@ -4,13 +4,13 @@ plugins {
 }
 
 android {
-    namespace = "com.faiz.a0065_motologger"
+    namespace = "com.faizaditya.motolog"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "com.faiz.a0065_motologger"
+        applicationId = "com.faizaditya.motolog"
         minSdk = 24
         targetSdk = 37
         versionCode = 1
@@ -36,14 +36,39 @@ android {
 }
 
 dependencies {
+    // Core
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.lifecycle.runtime.ktx)
+
+    // Compose BOM
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
-    implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
-    implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.material.icons.extended)
+
+    // Lifecycle ViewModel + StateFlow
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+
+    // Navigation Compose
+    implementation(libs.androidx.navigation.compose)
+
+    // Retrofit + OkHttp
+    implementation(libs.retrofit)
+    implementation(libs.retrofit.converter.gson)
+    implementation(libs.okhttp)
+    implementation(libs.okhttp.logging.interceptor)
+
+    // DataStore Preferences (Access Token, Refresh Token, Role)
+    implementation(libs.androidx.datastore.preferences)
+
+    // Coil (foto kendaraan)
+    implementation(libs.coil.compose)
+
+    // Test
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
