@@ -122,6 +122,19 @@ data class ServiceMonthDto(
     @SerializedName("pendapatan") val pendapatan: String?
 )
 
+data class MechanicServisDto(
+    @SerializedName("id") val id: String,
+    @SerializedName("nomor_servis") val nomorServis: String,
+    @SerializedName("status") val status: String,
+    @SerializedName("keluhan") val keluhan: String,
+    @SerializedName("tanggal_masuk") val tanggalMasuk: String,
+    @SerializedName("merk") val merk: String?,
+    @SerializedName("model") val model: String?,
+    @SerializedName("nomor_polisi") val nomorPolisi: String?,
+    @SerializedName("pelanggan_nama") val pelangganNama: String?,
+    @SerializedName("pelanggan_telepon") val pelangganTelepon: String?
+)
+
 // ── Pelanggan ─────────────────────────────────────────────────────────────────
 
 data class PelangganDto(

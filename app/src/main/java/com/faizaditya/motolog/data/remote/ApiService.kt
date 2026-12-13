@@ -118,6 +118,12 @@ interface ApiService {
     @GET("servis")
     suspend fun getServis(): Response<BaseResponse<List<ServisDto>>>
 
+    @GET("servis")
+    suspend fun getCurrentMechanicServis(
+        @Query("page") page: Int = 1,
+        @Query("limit") limit: Int = 50
+    ): Response<BaseResponse<List<MechanicServisDto>>>
+
     @GET("servis/stats")
     suspend fun getServisStats(): Response<BaseResponse<ServiceStatsDto>>
 

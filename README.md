@@ -138,7 +138,7 @@ com.faizaditya.motolog/
    ```properties
    MOTOLOG_API_BASE_URL=http://10.0.2.2:3000/api/
    ```
-   Untuk emulator Android gunakan `10.0.2.2` jika backend berjalan di komputer yang sama. Untuk perangkat fisik, gunakan IP komputer yang dapat dijangkau perangkat.
+   Untuk emulator Android Studio gunakan `10.0.2.2` jika backend berjalan di komputer yang sama. Untuk MuMuPlayer atau perangkat fisik, gunakan IPv4 komputer pada jaringan yang dapat dijangkau emulator/perangkat; alamat IP dapat berubah dan perlu diperbarui.
 3. **Jalankan Gradle Sync** (File → Sync Project with Gradle Files)
 4. Pastikan backend sudah aktif dan endpoint API sesuai dengan `ApiService.kt`.
 5. **Run** aplikasi ke emulator atau perangkat Android (▶)
@@ -153,7 +153,7 @@ Backend Express berada di `D:\StrukturBackend_MotoLogger\0065_API_MotoLog` dan m
 
 | # | Fitur | Status |
 |---|-------|--------|
-| 1 | 🔐 Autentikasi & Dashboard Admin | 🟡 Proses — register/login sudah dicoba; dashboard admin memeriksa peran dari server; halaman khusus mekanik/pelanggan menyusul |
+| 1 | 🔐 Autentikasi & Dashboard per Peran | 🟡 Proses — login/register sudah dicoba; dashboard admin dan mekanik memeriksa peran server; dashboard pelanggan menyusul |
 | 2 | 👥 CRUDS Pelanggan | ⬜ Belum |
 | 3 | 🏍️ CRUDS Kendaraan & Foto Lokal | ⬜ Belum |
 | 4 | 🔧 CRUDS Servis & DetailServis | ⬜ Belum |
@@ -196,9 +196,10 @@ Pengerjaan dibagi menjadi perubahan kecil yang dapat ditinjau dan dicatat dengan
 ### 📅 Minggu 2 (Target) - Testing & Documentation
 **Status: ⏳ BELUM MULAI**
 
-- [x] Test integrasi dan responsivitas 
-- [x] Membuat Admin, Mekanik, Customer Dashboard
-- [x] Memastikan bahwa tampilan dashboard sesuai user
+- [ ] Verifikasi integrasi dan responsivitas dashboard
+- [x] Membuat dashboard admin dan mekanik
+- [ ] Membuat dashboard pelanggan
+- [x] Memisahkan tampilan dashboard berdasarkan peran akun
 - [ ] 
 - [ ] 
 - [ ] 

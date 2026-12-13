@@ -23,6 +23,7 @@ import com.faizaditya.motolog.ui.screens.auth.RegisterViewModel
 import com.faizaditya.motolog.ui.screens.auth.RegisterViewModelFactory
 import com.faizaditya.motolog.ui.screens.dashboard.AccessRestrictedScreen
 import com.faizaditya.motolog.ui.screens.dashboard.AdminDashboardScreen
+import com.faizaditya.motolog.ui.screens.dashboard.MechanicDashboardScreen
 import kotlinx.coroutines.launch
 
 /**
@@ -54,7 +55,8 @@ fun AppNavGraph(
     fun navigateForRole(role: String?) {
         val destination = when (role?.lowercase()) {
             "admin" -> Screen.Dashboard.route
-            "mekanik", "pelanggan" -> Screen.AccessRestricted.route
+            "mekanik" -> Screen.MechanicDashboard.route
+            "pelanggan" -> Screen.AccessRestricted.route
             else -> Screen.Login.route
         }
         navController.navigate(destination) {
@@ -152,6 +154,15 @@ fun AppNavGraph(
                 AdminDashboardScreen(apiService = apiService, onLogout = logout)
             } else {
                 // Pemeriksaan ini juga melindungi rute jika dibuka secara langsung.
+                AccessRestrictedScreen(role = role, onLogout = logout)
+            }
+        }
+
+        composable(Screen.MechanicDashboard.route) {
+            val role = loginState.role ?: savedRole
+            if (role.equals("mekanik", ignoreCase = true)) {
+                MechanicDashboardScreen(apiService = apiService, onLogout = logout)
+            } else {
                 AccessRestrictedScreen(role = role, onLogout = logout)
             }
         }

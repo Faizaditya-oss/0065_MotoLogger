@@ -14,6 +14,7 @@ sealed class Screen(val route: String) {
 
     // ── Dashboard ─────────────────────────────────────────────────────────────
     object Dashboard : Screen("dashboard/admin")
+    object MechanicDashboard : Screen("dashboard/mekanik")
     object AccessRestricted : Screen("dashboard/access-restricted")
 
     // ── Pelanggan ─────────────────────────────────────────────────────────────

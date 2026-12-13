@@ -13,7 +13,7 @@ val localProperties = Properties().apply {
 }
 val configuredApiBaseUrl: String = localProperties.getProperty(
     "MOTOLOG_API_BASE_URL",
-    "http://192.168.22.231:3000/api/"
+    "http://10.0.2.2:3000/api/"
 ).let { if (it.endsWith('/')) it else "$it/" }
 val escapedApiBaseUrl = configuredApiBaseUrl
     .replace("\\", "\\\\")
