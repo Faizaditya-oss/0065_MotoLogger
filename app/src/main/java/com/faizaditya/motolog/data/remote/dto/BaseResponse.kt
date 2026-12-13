@@ -194,7 +194,10 @@ data class KendaraanDto(
     @SerializedName("warna")         val warna: String,
     @SerializedName("km_terakhir")   val kmTerakhir: Int?,
     @SerializedName("foto")          val foto: String?,
-    @SerializedName("is_active")     val isActive: Boolean?
+    @SerializedName("is_active")     val isActive: Boolean?,
+    @SerializedName("pelanggan_nama") val pelangganNama: String? = null,
+    @SerializedName("pelanggan_telepon") val pelangganTelepon: String? = null,
+    @SerializedName("pelanggan_user_id") val pelangganUserId: String? = null
 )
 
 // ── Sparepart ─────────────────────────────────────────────────────────────────
@@ -223,7 +226,16 @@ data class ServisDto(
     @SerializedName("km_saat_servis")  val kmSaatServis: Int?,
     @SerializedName("biaya_jasa")      val biayaJasa: BigDecimal?,
     @SerializedName("total_biaya")     val totalBiaya: BigDecimal?,
-    @SerializedName("detail_servis")   val detailServis: List<DetailServisDto>?
+    @SerializedName("detail_servis")   val detailServis: List<DetailServisDto>?,
+    @SerializedName("diagnosa")        val diagnosa: String? = null,
+    @SerializedName("catatan")         val catatan: String? = null,
+    @SerializedName("nomor_polisi")    val nomorPolisi: String? = null,
+    @SerializedName("merk")            val merk: String? = null,
+    @SerializedName("model")           val model: String? = null,
+    @SerializedName("pelanggan_id")    val pelangganId: String? = null,
+    @SerializedName("pelanggan_nama")  val pelangganNama: String? = null,
+    @SerializedName("pelanggan_telepon") val pelangganTelepon: String? = null,
+    @SerializedName("mekanik_nama")    val mekanikNama: String? = null
 )
 
 // ── DetailServis ──────────────────────────────────────────────────────────────
@@ -237,4 +249,13 @@ data class DetailServisDto(
     @SerializedName("subtotal")      val subtotal: BigDecimal?,
     @SerializedName("kode_sparepart") val kodeSparepart: String?,
     @SerializedName("nama_sparepart") val namaSparepart: String?
+)
+
+data class DetailServisInputDto(
+    @SerializedName("sparepart_id") val sparepartId: String,
+    @SerializedName("jumlah") val jumlah: Int
+)
+
+data class UpdateDetailServisRequest(
+    @SerializedName("detail_servis") val detailServis: List<DetailServisInputDto>
 )

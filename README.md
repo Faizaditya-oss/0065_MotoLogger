@@ -168,7 +168,7 @@ Backend Express berada di `D:\StrukturBackend_MotoLogger\0065_API_MotoLog` dan m
 | 1 | 🔐 Autentikasi & Dashboard per Peran | 🟡 Implementasi selesai; build dan pemeriksaan UI akhir di Android Studio masih perlu dilakukan |
 | 2 | 👥 CRUDS Pelanggan | ⬜ Belum |
 | 3 | 🏍️ CRUDS Kendaraan & Foto Lokal | ⬜ Belum |
-| 4 | 🔧 CRUDS Servis & DetailServis | ⬜ Belum |
+| 4 | 🔧 CRUDS Servis & DetailServis | 🟡 Proses — Admin membuat/mengoreksi work order; Mekanik mencatat sparepart pada tugasnya; backend menghitung total biaya dan stok dalam transaksi; build Android Studio masih perlu dilakukan |
 | 5 | 🔩 CRUDS Sparepart | ⬜ Belum |
 | 6 | 👨‍🔧 CRUDS User / Mekanik | 🟡 Proses — layar Admin untuk daftar, pencarian, tambah, ubah, dan nonaktifkan akun staf sudah dibuat; verifikasi Android Studio masih perlu dilakukan |
 | 7 | 📄 Rekomendasi Servis Berkala & Nota PDF Lokal | ⬜ Belum |
@@ -180,6 +180,8 @@ Backend Express berada di `D:\StrukturBackend_MotoLogger\0065_API_MotoLog` dan m
 > Kontrak registrasi saat ini memakai `POST /api/auth/register` dengan field `nama`, `email`, `password`, `no_hp`, dan `alamat`. Backend menetapkan role `pelanggan` dan membuat profil akun. Database yang belum mempunyai kolom relasi akun perlu menjalankan migrasi pelanggan terlebih dahulu.
 
 Dashboard pelanggan memakai endpoint `GET /api/pelanggan/me`, `GET /api/kendaraan/me`, dan `GET /api/servis/me`. Backend mengambil relasi data dari identitas pada access token, bukan dari ID pelanggan yang dikirim aplikasi.
+
+Alur work order mengikuti REQ-17–REQ-20: Admin membuat dan mengoreksi transaksi servis; Mekanik hanya mengubah status serta mencatat sparepart pada servis yang ditugaskan; Pelanggan hanya membaca progres dan riwayat miliknya. Form Admin mengisi `tanggal_masuk` dan `biaya_jasa`; `total_biaya` dihitung dari biaya jasa ditambah pemakaian sparepart, bukan diinput sebagai harga total.
 
 | Entitas | Field Utama |
 |---|---|
@@ -214,7 +216,7 @@ Pengerjaan diselesaikan per peran: tuntaskan seluruh fitur peran aktif sebelum b
 3. **Pelanggan — pemantauan mandiri:** hanya data milik akun aktif (UC-11–12), rekomendasi berkala (UC-13), serta ekspor dan pembacaan nota lokal (UC-14); fitur data server bersifat read-only.
 4. **Verifikasi lintas peran:** uji penolakan akses di API dan navigasi/UI untuk setiap modul sebelum menandai tahap selesai.
 
-Implementasi fitur selanjutnya dimulai dari **Admin — CRUDS akun staf**. Fitur dashboard yang sudah ada merupakan fondasi, belum dihitung sebagai penyelesaian CRUDS.
+Dashboard merupakan fondasi, belum dihitung sebagai penyelesaian CRUDS. Kode awal CRUDS akun staf dan layar Admin untuk daftar/pembuatan/koreksi/status pesanan servis sudah ditulis; penyelesaian bertahap dan verifikasi modul Admin tetap menjadi fokus sebelum beralih ke Mekanik.
 
 ---
 

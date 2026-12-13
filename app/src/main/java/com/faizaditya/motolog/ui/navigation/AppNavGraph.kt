@@ -26,6 +26,7 @@ import com.faizaditya.motolog.ui.screens.dashboard.AdminDashboardScreen
 import com.faizaditya.motolog.ui.screens.dashboard.MechanicDashboardScreen
 import com.faizaditya.motolog.ui.screens.dashboard.CustomerDashboardScreen
 import com.faizaditya.motolog.ui.screens.users.UserManagementScreen
+import com.faizaditya.motolog.ui.screens.servis.ServiceManagementScreen
 import kotlinx.coroutines.launch
 
 /**
@@ -156,7 +157,8 @@ fun AppNavGraph(
                 AdminDashboardScreen(
                     apiService = apiService,
                     onLogout = logout,
-                    onManageUsers = { navController.navigate(Screen.UserList.route) }
+                    onManageUsers = { navController.navigate(Screen.UserList.route) },
+                    onManageServices = { navController.navigate(Screen.AdminServiceManagement.route) }
                 )
             } else {
                 // Pemeriksaan ini juga melindungi rute jika dibuka secara langsung.
@@ -217,9 +219,17 @@ fun AppNavGraph(
         }
 
         // ── Servis ────────────────────────────────────────────────────────────
+        composable(Screen.AdminServiceManagement.route) {
+            val role = loginState.role ?: savedRole
+            if (role.equals("admin", ignoreCase = true)) {
+                ServiceManagementScreen(api = apiService, onBack = { navController.popBackStack() })
+            } else {
+                AccessRestrictedScreen(role = role, onLogout = logout)
+            }
+        }
         composable(Screen.ServisList.route) { backStackEntry ->
             val kendaraanId = backStackEntry.arguments?.getString("kendaraanId")
-            // TODO: ServisListScreen(navController, kendaraanId)
+            // Daftar khusus kendaraan akan dihubungkan ke modul servis terpisah.
         }
         composable(Screen.ServisDetail.route) { backStackEntry ->
             val servisId = backStackEntry.arguments?.getString("servisId")

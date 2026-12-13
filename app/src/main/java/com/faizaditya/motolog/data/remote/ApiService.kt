@@ -80,7 +80,10 @@ interface ApiService {
     suspend fun getMyKendaraan(): Response<BaseResponse<List<CustomerKendaraanDto>>>
 
     @GET("kendaraan")
-    suspend fun getKendaraan(): Response<BaseResponse<List<KendaraanDto>>>
+    suspend fun getKendaraan(
+        @Query("page") page: Int = 1,
+        @Query("limit") limit: Int = 100
+    ): Response<BaseResponse<List<KendaraanDto>>>
 
     @GET("kendaraan/{id}")
     suspend fun getKendaraanById(@Path("id") id: String): Response<BaseResponse<KendaraanDto>>
@@ -100,7 +103,10 @@ interface ApiService {
     // ── Sparepart ─────────────────────────────────────────────────────────────
 
     @GET("sparepart")
-    suspend fun getSparepart(): Response<BaseResponse<List<SparepartDto>>>
+    suspend fun getSparepart(
+        @Query("page") page: Int = 1,
+        @Query("limit") limit: Int = 100
+    ): Response<BaseResponse<List<SparepartDto>>>
 
     @GET("sparepart/kategori")
     suspend fun getKategoriSparepart(): Response<BaseResponse<List<String>>>
@@ -129,7 +135,12 @@ interface ApiService {
     suspend fun getMyServis(): Response<BaseResponse<List<CustomerServisDto>>>
 
     @GET("servis")
-    suspend fun getServis(): Response<BaseResponse<List<ServisDto>>>
+    suspend fun getServis(
+        @Query("search") search: String? = null,
+        @Query("status") status: String? = null,
+        @Query("page") page: Int = 1,
+        @Query("limit") limit: Int = 100
+    ): Response<BaseResponse<List<ServisDto>>>
 
     @GET("servis")
     suspend fun getCurrentMechanicServis(
@@ -151,6 +162,12 @@ interface ApiService {
 
     @PUT("servis/{id}")
     suspend fun updateServis(@Path("id") id: String, @Body servis: ServisDto): Response<BaseResponse<ServisDto>>
+
+    @PUT("servis/{id}")
+    suspend fun updateServisParts(
+        @Path("id") id: String,
+        @Body request: UpdateDetailServisRequest
+    ): Response<BaseResponse<ServisDto>>
 
     @PATCH("servis/{id}/status")
     suspend fun updateStatus(

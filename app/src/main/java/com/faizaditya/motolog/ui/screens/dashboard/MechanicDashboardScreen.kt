@@ -4,8 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.faizaditya.motolog.data.remote.ApiService
+import com.faizaditya.motolog.data.remote.dto.DetailServisInputDto
 import com.faizaditya.motolog.data.remote.dto.MechanicServisDto
 import com.faizaditya.motolog.data.remote.dto.ServiceSummaryDto
+import com.faizaditya.motolog.data.remote.dto.SparepartDto
+import com.faizaditya.motolog.data.remote.dto.UpdateDetailServisRequest
 import com.faizaditya.motolog.data.remote.dto.UpdateStatusRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,16 +16,29 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.IOException
+import java.math.BigDecimal
 
 data class MechanicDashboardUiState(
     val isLoading: Boolean = true,
     val mechanicName: String? = null,
     val summary: ServiceSummaryDto? = null,
     val orders: List<MechanicServisDto> = emptyList(),
+    val availableParts: List<SparepartDto> = emptyList(),
+    val partsServiceId: String? = null,
+    val selectedParts: List<MechanicPartSelection> = emptyList(),
+    val currentLaborCost: BigDecimal? = null,
+    val isLoadingParts: Boolean = false,
+    val isSavingParts: Boolean = false,
     val updatingServiceId: String? = null,
     val errorMessage: String? = null,
     val actionMessage: String? = null,
     val accessDenied: Boolean = false
+)
+
+data class MechanicPartSelection(
+    val sparepartId: String,
+    val quantity: Int,
+    val unitPrice: BigDecimal? = null
 )
 
 class MechanicDashboardViewModel(private val apiService: ApiService) : ViewModel() {
@@ -73,6 +89,105 @@ class MechanicDashboardViewModel(private val apiService: ApiService) : ViewModel
                 _uiState.update {
                     it.copy(updatingServiceId = null, errorMessage = "Terjadi kesalahan saat mengubah status.")
                 }
+            }
+        }
+    }
+
+    fun manageParts(serviceId: String) {
+        if (_uiState.value.updatingServiceId != null || _uiState.value.isSavingParts) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(partsServiceId = serviceId, isLoadingParts = true, errorMessage = null) }
+            try {
+                val serviceResponse = apiService.getServisById(serviceId)
+                val serviceBody = serviceResponse.body()
+                if (!serviceResponse.isSuccessful || serviceBody?.success != true || serviceBody.data == null) {
+                    _uiState.update { it.copy(isLoadingParts = false, partsServiceId = null, errorMessage = serviceBody?.message ?: "Detail servis tidak dapat dimuat.") }
+                    return@launch
+                }
+
+                val sparepartResponse = apiService.getSparepart()
+                val sparepartBody = sparepartResponse.body()
+                if (!sparepartResponse.isSuccessful || sparepartBody?.success != true) {
+                    _uiState.update { it.copy(isLoadingParts = false, partsServiceId = null, errorMessage = sparepartBody?.message ?: "Daftar sparepart tidak dapat dimuat.") }
+                    return@launch
+                }
+
+                val selections = serviceBody.data.detailServis.orEmpty().map {
+                    MechanicPartSelection(it.sparepartId, it.jumlah, it.hargaSatuan)
+                }
+                _uiState.update {
+                    it.copy(
+                        isLoadingParts = false,
+                        partsServiceId = serviceId,
+                        availableParts = sparepartBody.data.orEmpty(),
+                        selectedParts = selections,
+                        currentLaborCost = serviceBody.data.biayaJasa
+                    )
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: IOException) {
+                _uiState.update { it.copy(isLoadingParts = false, partsServiceId = null, errorMessage = "Tidak dapat terhubung ke server saat memuat sparepart.") }
+            } catch (_: Exception) {
+                _uiState.update { it.copy(isLoadingParts = false, partsServiceId = null, errorMessage = "Terjadi kesalahan saat memuat detail sparepart.") }
+            }
+        }
+    }
+
+    fun addPart(sparepartId: String) {
+        _uiState.update { state ->
+            val exists = state.selectedParts.any { it.sparepartId == sparepartId }
+            val updated = if (!exists) state.selectedParts + MechanicPartSelection(sparepartId, 1)
+            else state.selectedParts.map { if (it.sparepartId == sparepartId) it.copy(quantity = it.quantity + 1) else it }
+            state.copy(selectedParts = updated)
+        }
+    }
+
+    fun changePartQuantity(sparepartId: String, delta: Int) {
+        _uiState.update { state ->
+            val updated = state.selectedParts.mapNotNull { item ->
+                if (item.sparepartId != sparepartId) item
+                else item.copy(quantity = item.quantity + delta).takeIf { it.quantity > 0 }
+            }
+            state.copy(selectedParts = updated)
+        }
+    }
+
+    fun closePartsEditor() {
+        _uiState.update { it.copy(partsServiceId = null, selectedParts = emptyList(), currentLaborCost = null, isLoadingParts = false) }
+    }
+
+    fun saveParts() {
+        val serviceId = _uiState.value.partsServiceId ?: return
+        if (_uiState.value.isSavingParts) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSavingParts = true, errorMessage = null, actionMessage = null) }
+            try {
+                val request = UpdateDetailServisRequest(
+                    detailServis = _uiState.value.selectedParts.map { DetailServisInputDto(it.sparepartId, it.quantity) }
+                )
+                val response = apiService.updateServisParts(serviceId, request)
+                val body = response.body()
+                if (response.isSuccessful && body?.success == true) {
+                    _uiState.update {
+                        it.copy(
+                            isSavingParts = false,
+                            partsServiceId = null,
+                            selectedParts = emptyList(),
+                            currentLaborCost = null,
+                            actionMessage = "Pemakaian sparepart tersimpan. Total biaya servis dihitung ulang."
+                        )
+                    }
+                    loadDashboard(showLoading = false)
+                } else {
+                    _uiState.update { it.copy(isSavingParts = false, errorMessage = body?.message ?: "Pemakaian sparepart gagal disimpan.") }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: IOException) {
+                _uiState.update { it.copy(isSavingParts = false, errorMessage = "Tidak dapat terhubung ke server. Pemakaian sparepart belum tersimpan.") }
+            } catch (_: Exception) {
+                _uiState.update { it.copy(isSavingParts = false, errorMessage = "Terjadi kesalahan saat menyimpan pemakaian sparepart.") }
             }
         }
     }

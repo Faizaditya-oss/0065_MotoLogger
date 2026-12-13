@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -14,11 +15,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -31,6 +34,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.faizaditya.motolog.data.remote.ApiService
 import com.faizaditya.motolog.data.remote.dto.MechanicServisDto
 import com.faizaditya.motolog.data.remote.dto.ServiceSummaryDto
+import com.faizaditya.motolog.data.remote.dto.SparepartDto
+import java.text.NumberFormat
+import java.util.Locale
 
 @Composable
 fun MechanicDashboardScreen(
@@ -46,6 +52,11 @@ fun MechanicDashboardScreen(
         state = state,
         onRefresh = dashboardViewModel::refresh,
         onUpdateStatus = dashboardViewModel::updateStatus,
+        onManageParts = dashboardViewModel::manageParts,
+        onAddPart = dashboardViewModel::addPart,
+        onChangePartQuantity = dashboardViewModel::changePartQuantity,
+        onSaveParts = dashboardViewModel::saveParts,
+        onClosePartsEditor = dashboardViewModel::closePartsEditor,
         onLogout = onLogout
     )
 }
@@ -56,6 +67,11 @@ private fun MechanicDashboardContent(
     state: MechanicDashboardUiState,
     onRefresh: () -> Unit,
     onUpdateStatus: (String, String) -> Unit,
+    onManageParts: (String) -> Unit,
+    onAddPart: (String) -> Unit,
+    onChangePartQuantity: (String, Int) -> Unit,
+    onSaveParts: () -> Unit,
+    onClosePartsEditor: () -> Unit,
     onLogout: () -> Unit
 ) {
     Scaffold(
@@ -135,13 +151,25 @@ private fun MechanicDashboardContent(
                                 service = service,
                                 isUpdating = state.updatingServiceId == service.id,
                                 anyUpdateInProgress = state.updatingServiceId != null,
-                                onUpdateStatus = onUpdateStatus
+                                canManageParts = service.status.equals("proses", ignoreCase = true),
+                                onUpdateStatus = onUpdateStatus,
+                                onManageParts = onManageParts
                             )
                         }
                     }
                 }
             }
         }
+    }
+
+    if (state.partsServiceId != null) {
+        MechanicPartsDialog(
+            state = state,
+            onAdd = onAddPart,
+            onChangeQuantity = onChangePartQuantity,
+            onSave = onSaveParts,
+            onDismiss = onClosePartsEditor
+        )
     }
 }
 
@@ -172,7 +200,9 @@ private fun MechanicServiceCard(
     service: MechanicServisDto,
     isUpdating: Boolean,
     anyUpdateInProgress: Boolean,
-    onUpdateStatus: (String, String) -> Unit
+    canManageParts: Boolean,
+    onUpdateStatus: (String, String) -> Unit,
+    onManageParts: (String) -> Unit
 ) {
     val nextStatus = when (service.status.lowercase()) {
         "menunggu" -> "proses"
@@ -224,9 +254,96 @@ private fun MechanicServiceCard(
                     Text(nextStatusLabel)
                 }
             }
+            if (canManageParts) {
+                OutlinedButton(
+                    onClick = { onManageParts(service.id) },
+                    enabled = !anyUpdateInProgress,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Catat sparepart") }
+            }
         }
     }
 }
+
+@Composable
+private fun MechanicPartsDialog(
+    state: MechanicDashboardUiState,
+    onAdd: (String) -> Unit,
+    onChangeQuantity: (String, Int) -> Unit,
+    onSave: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val partsById = state.availableParts.associateBy { it.id }
+    val totalParts = state.selectedParts.fold(java.math.BigDecimal.ZERO) { runningTotal, selection ->
+        val price = selection.unitPrice ?: partsById[selection.sparepartId]?.hargaJual ?: java.math.BigDecimal.ZERO
+        runningTotal.add(price.multiply(java.math.BigDecimal(selection.quantity)))
+    }
+    val totalServiceCost = (state.currentLaborCost ?: java.math.BigDecimal.ZERO).add(totalParts)
+
+    AlertDialog(
+        onDismissRequest = { if (!state.isSavingParts) onDismiss() },
+        title = { Text("Sparepart yang digunakan") },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (state.isLoadingParts) {
+                    CircularProgressIndicator()
+                } else {
+                    Text("Item terpilih", style = MaterialTheme.typography.titleSmall)
+                    if (state.selectedParts.isEmpty()) Text("Belum ada sparepart yang dicatat.")
+                    state.selectedParts.forEach { selection ->
+                        val part = partsById[selection.sparepartId]
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(part?.nama ?: "Sparepart tidak tersedia")
+                                val unitPrice = selection.unitPrice ?: part?.hargaJual
+                                Text("${formatRupiah(unitPrice)} × ${selection.quantity}", style = MaterialTheme.typography.bodySmall)
+                            }
+                            TextButton(onClick = { onChangeQuantity(selection.sparepartId, -1) }) { Text("−") }
+                            Text(selection.quantity.toString())
+                            TextButton(onClick = { onChangeQuantity(selection.sparepartId, 1) }) { Text("+") }
+                        }
+                    }
+                    Text("Biaya jasa: ${formatRupiah(state.currentLaborCost)}")
+                    Text("Subtotal sparepart: ${formatRupiah(totalParts)}")
+                    Text("Perkiraan total servis: ${formatRupiah(totalServiceCost)}", style = MaterialTheme.typography.titleSmall)
+                    Text("Pilih atau tambah jumlah sparepart", style = MaterialTheme.typography.titleSmall)
+                    state.availableParts.forEach { part ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text("${part.nama} (${part.kode})")
+                                Text("Stok ${part.stok} • ${formatRupiah(part.hargaJual)}", style = MaterialTheme.typography.bodySmall)
+                            }
+                            TextButton(enabled = part.stok > 0, onClick = { onAdd(part.id) }) { Text("Tambah") }
+                        }
+                    }
+                }
+                state.errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = !state.isLoadingParts && !state.isSavingParts, onClick = onSave) {
+                Text(if (state.isSavingParts) "Menyimpan…" else "Simpan pemakaian")
+            }
+        },
+        dismissButton = {
+            TextButton(enabled = !state.isSavingParts, onClick = onDismiss) { Text("Batal") }
+        }
+    )
+}
+
+private fun formatRupiah(amount: java.math.BigDecimal?): String =
+    NumberFormat.getCurrencyInstance(Locale("id", "ID")).format(amount ?: java.math.BigDecimal.ZERO)
 
 @Composable
 private fun statusColor(status: String) = when (status.lowercase()) {

@@ -37,7 +37,8 @@ import java.util.Locale
 fun AdminDashboardScreen(
     apiService: ApiService,
     onLogout: () -> Unit,
-    onManageUsers: () -> Unit
+    onManageUsers: () -> Unit,
+    onManageServices: () -> Unit
 ) {
     val dashboardViewModel: AdminDashboardViewModel = viewModel(
         factory = AdminDashboardViewModelFactory(apiService)
@@ -48,7 +49,8 @@ fun AdminDashboardScreen(
         state = state,
         onRefresh = dashboardViewModel::refresh,
         onLogout = onLogout,
-        onManageUsers = onManageUsers
+        onManageUsers = onManageUsers,
+        onManageServices = onManageServices
     )
 }
 
@@ -58,16 +60,14 @@ private fun AdminDashboardContent(
     state: AdminDashboardUiState,
     onRefresh: () -> Unit,
     onLogout: () -> Unit,
-    onManageUsers: () -> Unit
+    onManageUsers: () -> Unit,
+    onManageServices: () -> Unit
 ) {
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Dashboard Admin") },
-                actions = {
-                    TextButton(onClick = onManageUsers) { Text("Akun staf") }
-                    TextButton(onClick = onLogout) { Text("Keluar") }
-                }
+                actions = { TextButton(onClick = onLogout) { Text("Keluar") } }
             )
         }
     ) { innerPadding ->
@@ -86,6 +86,11 @@ private fun AdminDashboardContent(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(onClick = onManageServices, modifier = Modifier.weight(1f)) { Text("Pesanan servis") }
+                Button(onClick = onManageUsers, modifier = Modifier.weight(1f)) { Text("Akun staf") }
             }
 
             when {
