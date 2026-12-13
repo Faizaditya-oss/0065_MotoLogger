@@ -10,47 +10,49 @@ sealed class Screen(val route: String) {
 
     // ── Auth ──────────────────────────────────────────────────────────────────
     object Login : Screen("auth/login")
+    object Register : Screen("auth/register")
 
     // ── Dashboard ─────────────────────────────────────────────────────────────
-    object Dashboard : Screen("dashboard")
+    object Dashboard : Screen("dashboard/admin")
+    object AccessRestricted : Screen("dashboard/access-restricted")
 
     // ── Pelanggan ─────────────────────────────────────────────────────────────
     object PelangganList   : Screen("pelanggan/list")
     object PelangganDetail : Screen("pelanggan/detail/{pelangganId}") {
-        fun createRoute(pelangganId: Int) = "pelanggan/detail/$pelangganId"
+        fun createRoute(pelangganId: String) = "pelanggan/detail/$pelangganId"
     }
     object PelangganForm   : Screen("pelanggan/form?pelangganId={pelangganId}") {
-        fun createRoute(pelangganId: Int? = null) =
+        fun createRoute(pelangganId: String? = null) =
             if (pelangganId != null) "pelanggan/form?pelangganId=$pelangganId"
             else "pelanggan/form"
     }
 
     // ── Kendaraan ─────────────────────────────────────────────────────────────
     object KendaraanList   : Screen("kendaraan/list?pelangganId={pelangganId}") {
-        fun createRoute(pelangganId: Int? = null) =
+        fun createRoute(pelangganId: String? = null) =
             if (pelangganId != null) "kendaraan/list?pelangganId=$pelangganId"
             else "kendaraan/list"
     }
     object KendaraanDetail : Screen("kendaraan/detail/{kendaraanId}") {
-        fun createRoute(kendaraanId: Int) = "kendaraan/detail/$kendaraanId"
+        fun createRoute(kendaraanId: String) = "kendaraan/detail/$kendaraanId"
     }
     object KendaraanForm   : Screen("kendaraan/form?kendaraanId={kendaraanId}") {
-        fun createRoute(kendaraanId: Int? = null) =
+        fun createRoute(kendaraanId: String? = null) =
             if (kendaraanId != null) "kendaraan/form?kendaraanId=$kendaraanId"
             else "kendaraan/form"
     }
 
     // ── Servis ───────────────────────────────────────────────────────────────
     object ServisList   : Screen("servis/list?kendaraanId={kendaraanId}") {
-        fun createRoute(kendaraanId: Int? = null) =
+        fun createRoute(kendaraanId: String? = null) =
             if (kendaraanId != null) "servis/list?kendaraanId=$kendaraanId"
             else "servis/list"
     }
     object ServisDetail : Screen("servis/detail/{servisId}") {
-        fun createRoute(servisId: Int) = "servis/detail/$servisId"
+        fun createRoute(servisId: String) = "servis/detail/$servisId"
     }
     object ServisForm   : Screen("servis/form?servisId={servisId}") {
-        fun createRoute(servisId: Int? = null) =
+        fun createRoute(servisId: String? = null) =
             if (servisId != null) "servis/form?servisId=$servisId"
             else "servis/form"
     }
@@ -58,7 +60,7 @@ sealed class Screen(val route: String) {
     // ── Sparepart ─────────────────────────────────────────────────────────────
     object SparepartList : Screen("sparepart/list")
     object SparepartForm : Screen("sparepart/form?sparepartId={sparepartId}") {
-        fun createRoute(sparepartId: Int? = null) =
+        fun createRoute(sparepartId: String? = null) =
             if (sparepartId != null) "sparepart/form?sparepartId=$sparepartId"
             else "sparepart/form"
     }
@@ -66,13 +68,13 @@ sealed class Screen(val route: String) {
     // ── Users / Mekanik ───────────────────────────────────────────────────────
     object UserList : Screen("users/list")
     object UserForm : Screen("users/form?userId={userId}") {
-        fun createRoute(userId: Int? = null) =
+        fun createRoute(userId: String? = null) =
             if (userId != null) "users/form?userId=$userId"
             else "users/form"
     }
 
     // ── Invoice / Nota PDF ────────────────────────────────────────────────────
     object InvoiceDetail : Screen("invoice/{servisId}") {
-        fun createRoute(servisId: Int) = "invoice/$servisId"
+        fun createRoute(servisId: String) = "invoice/$servisId"
     }
 }

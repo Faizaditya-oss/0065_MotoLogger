@@ -4,7 +4,7 @@
 
     <!-- Internet permission for REST API calls -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Cleartext traffic for emulator (http://10.0.2.2:PORT/) -->
+    <!-- Cleartext HTTP is enabled for local development against the backend. -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
 

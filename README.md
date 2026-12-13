@@ -39,7 +39,7 @@ MVVM + Jetpack Compose + PostgreSQL REST API
 ```
 
 > **Tidak ada Room/SQLite.** Semua data master berasal dari REST API.  
-> Token JWT (access + refresh) disimpan di **DataStore Preferences**.  
+> Token JWT (access + refresh) disimpan sebagai ciphertext AES-GCM di **DataStore Preferences**; kunci enkripsi berada di **Android Keystore**.
 > Foto kendaraan & PDF nota disimpan di **Context.filesDir** (penyimpanan internal).
 
 ---
@@ -53,7 +53,7 @@ MVVM + Jetpack Compose + PostgreSQL REST API
 | State | ViewModel + StateFlow |
 | Network | Retrofit 2 + OkHttp 3 + Gson |
 | Auth | JWT (Access + Refresh Token) |
-| Storage Token | DataStore Preferences |
+| Storage Token | DataStore Preferences (AES-GCM + Android Keystore) |
 | Foto Kendaraan | Coil Compose + filesDir |
 | PDF Nota | filesDir/invoices/ |
 | Backend | PostgreSQL + REST API |
@@ -110,15 +110,18 @@ com.faizaditya.motolog/
 
 ### Langkah
 1. **Clone / buka proyek** di Android Studio
-2. **Sesuaikan BASE_URL** di `RetrofitClient.kt`:
-   ```kotlin
-   private const val BASE_URL = "http://10.0.2.2:8000/"
-   // Ganti 8000 dengan port backend Anda
+2. **Atur alamat backend** pada `local.properties` di root proyek (file ini tidak masuk Git):
+   ```properties
+   MOTOLOG_API_BASE_URL=http://10.0.2.2:3000/api/
    ```
+   Untuk emulator Android gunakan `10.0.2.2` jika backend berjalan di komputer yang sama. Untuk perangkat fisik, gunakan IP komputer yang dapat dijangkau perangkat.
 3. **Jalankan Gradle Sync** (File → Sync Project with Gradle Files)
-4. **Run** aplikasi ke emulator (▶)
+4. Pastikan backend sudah aktif dan endpoint API sesuai dengan `ApiService.kt`.
+5. **Run** aplikasi ke emulator atau perangkat Android (▶)
 
 > `10.0.2.2` adalah alias emulator Android untuk `localhost` host machine.
+
+Backend Express berada di `D:\StrukturBackend_MotoLogger\0065_API_MotoLog` dan memakai konfigurasi PostgreSQL dari `.env` backend. API menggunakan prefix `/api`; kontrak login, registrasi, dan refresh sudah diselaraskan dengan klien Android. Migrasi `database/migrations/001_customer_registration.sql` diperlukan untuk database yang belum memiliki skema akun pelanggan; registrasi pada database proyek ini sudah berhasil. Untuk instalasi database baru, terapkan migrasi sebagai pemilik tabel PostgreSQL dengan `npm run db:migrate`; jangan jalankan `database/schema.sql` pada database berisi data karena file tersebut memiliki perintah `DROP TABLE`.
 
 ---
 
@@ -126,7 +129,7 @@ com.faizaditya.motolog/
 
 | # | Fitur | Status |
 |---|-------|--------|
-| 1 | 🔐 Autentikasi & Role-Based UI (Admin / Mekanik / Pelanggan) | ⬜ Belum |
+| 1 | 🔐 Autentikasi & Dashboard Admin | 🟡 Proses — register/login sudah dicoba; dashboard admin memeriksa peran dari server; halaman khusus mekanik/pelanggan menyusul |
 | 2 | 👥 CRUDS Pelanggan | ⬜ Belum |
 | 3 | 🏍️ CRUDS Kendaraan & Foto Lokal | ⬜ Belum |
 | 4 | 🔧 CRUDS Servis & DetailServis | ⬜ Belum |
@@ -137,6 +140,8 @@ com.faizaditya.motolog/
 ---
 
 ## Entitas Data
+
+> Kontrak registrasi saat ini memakai `POST /api/auth/register` dengan field `nama`, `email`, `password`, `no_hp`, dan `alamat`. Backend menetapkan role `pelanggan` dan membuat profil akun. Database yang belum mempunyai kolom relasi akun perlu menjalankan migrasi pelanggan terlebih dahulu.
 
 | Entitas | Field Utama |
 |---|---|
@@ -151,16 +156,7 @@ com.faizaditya.motolog/
 
 ## Rencana Pengembangan Bertahap
 
-```
-Commit 1 (saat ini) → Foundation: deps, struktur MVVM, network, token, nav
-Commit 2            → Autentikasi (Login, JWT, Role-Based routing)
-Commit 3            → Fitur Pelanggan
-Commit 4            → Fitur Kendaraan + Foto
-Commit 5            → Fitur Servis + DetailServis
-Commit 6            → Fitur Sparepart
-Commit 7            → Fitur User/Mekanik
-Commit 8            → Rekomendasi Berkala + Nota PDF
-```
+Pengerjaan dibagi menjadi perubahan kecil yang dapat ditinjau dan dicatat dengan commit bermakna. Target tata kelola SRS adalah minimal 30 commit bertahap selama seluruh pengembangan; satu commit tidak mewakili satu modul besar. Status fitur pada tabel di atas diperbarui berkala.
 
 ---
 

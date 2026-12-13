@@ -1,10 +1,29 @@
 package com.faizaditya.motolog.ui.navigation
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.faizaditya.motolog.data.local.TokenManager
+import com.faizaditya.motolog.data.remote.RetrofitClient
+import com.faizaditya.motolog.data.repository.AuthRepository
+import com.faizaditya.motolog.ui.screens.auth.LoginScreen
+import com.faizaditya.motolog.ui.screens.auth.LoginViewModel
+import com.faizaditya.motolog.ui.screens.auth.LoginViewModelFactory
+import com.faizaditya.motolog.ui.screens.auth.RegisterScreen
+import com.faizaditya.motolog.ui.screens.auth.RegisterViewModel
+import com.faizaditya.motolog.ui.screens.auth.RegisterViewModelFactory
+import com.faizaditya.motolog.ui.screens.dashboard.AccessRestrictedScreen
+import com.faizaditya.motolog.ui.screens.dashboard.AdminDashboardScreen
+import kotlinx.coroutines.launch
 
 /**
  * AppNavGraph — NavHost utama aplikasi MotoLog.
@@ -17,18 +36,131 @@ fun AppNavGraph(
     navController: NavHostController = rememberNavController(),
     startDestination: String = Screen.Login.route
 ) {
+    val context = LocalContext.current.applicationContext
+    val tokenManager = remember(context) { TokenManager(context) }
+    val apiService = remember(tokenManager) { RetrofitClient.create(tokenManager) }
+    val authRepository = remember(apiService, tokenManager) { AuthRepository(apiService, tokenManager) }
+    val loginViewModel: LoginViewModel = viewModel(
+        factory = remember(authRepository) { LoginViewModelFactory(authRepository) }
+    )
+    val registerViewModel: RegisterViewModel = viewModel(
+        factory = remember(authRepository) { RegisterViewModelFactory(authRepository) }
+    )
+    val loginState by loginViewModel.uiState.collectAsState()
+    val registerState by registerViewModel.uiState.collectAsState()
+    val savedRole by tokenManager.roleFlow.collectAsState(initial = null)
+    val coroutineScope = rememberCoroutineScope()
+
+    fun navigateForRole(role: String?) {
+        val destination = when (role?.lowercase()) {
+            "admin" -> Screen.Dashboard.route
+            "mekanik", "pelanggan" -> Screen.AccessRestricted.route
+            else -> Screen.Login.route
+        }
+        navController.navigate(destination) {
+            popUpTo(navController.graph.startDestinationId) { inclusive = true }
+            launchSingleTop = true
+        }
+    }
+
+    val logout: () -> Unit = {
+        loginViewModel.resetSession()
+        coroutineScope.launch {
+            authRepository.logout()
+            navController.navigate(Screen.Login.route) {
+                popUpTo(navController.graph.startDestinationId) { inclusive = true }
+                launchSingleTop = true
+            }
+        }
+    }
+
+    LaunchedEffect(tokenManager, startDestination) {
+        if (startDestination == Screen.Login.route && tokenManager.getAccessToken() != null) {
+            val role = tokenManager.getRole()
+            if (role == null) {
+                tokenManager.clearAll()
+            } else {
+                navigateForRole(role)
+            }
+        }
+    }
+
+    LaunchedEffect(loginState.loggedIn, loginState.role) {
+        if (loginState.loggedIn) {
+            navigateForRole(loginState.role)
+        }
+    }
+
+    LaunchedEffect(registerState.registered) {
+        if (registerState.registered) {
+            // Bawa email yang baru didaftarkan ke form login, tanpa menyimpan password.
+            loginViewModel.onEmailChanged(registerState.email)
+            registerViewModel.reset()
+            navController.navigate(Screen.Login.route) {
+                popUpTo(Screen.Register.route) { inclusive = true }
+                launchSingleTop = true
+            }
+        }
+    }
+
+    LaunchedEffect(tokenManager, navController) {
+        tokenManager.sessionInvalidated.collect {
+            loginViewModel.onSessionExpired()
+            navController.navigate(Screen.Login.route) {
+                popUpTo(navController.graph.startDestinationId) { inclusive = true }
+                launchSingleTop = true
+            }
+        }
+    }
+
     NavHost(
         navController = navController,
         startDestination = startDestination
     ) {
         // ── Auth ──────────────────────────────────────────────────────────────
         composable(Screen.Login.route) {
-            // TODO: LoginScreen(navController)
+            LoginScreen(
+                state = loginState,
+                onEmailChanged = loginViewModel::onEmailChanged,
+                onPasswordChanged = loginViewModel::onPasswordChanged,
+                onLogin = loginViewModel::login,
+                onOpenRegister = { navController.navigate(Screen.Register.route) }
+            )
+        }
+
+        composable(Screen.Register.route) {
+            RegisterScreen(
+                state = registerState,
+                onNamaChanged = registerViewModel::onNamaChanged,
+                onEmailChanged = registerViewModel::onEmailChanged,
+                onNoHpChanged = registerViewModel::onNoHpChanged,
+                onAlamatChanged = registerViewModel::onAlamatChanged,
+                onPasswordChanged = registerViewModel::onPasswordChanged,
+                onConfirmPasswordChanged = registerViewModel::onConfirmPasswordChanged,
+                onRegister = registerViewModel::register,
+                onBackToLogin = {
+                    registerViewModel.reset()
+                    navController.popBackStack()
+                }
+            )
         }
 
         // ── Dashboard ─────────────────────────────────────────────────────────
         composable(Screen.Dashboard.route) {
-            // TODO: DashboardScreen(navController)
+            val role = loginState.role ?: savedRole
+            if (role.equals("admin", ignoreCase = true)) {
+                AdminDashboardScreen(apiService = apiService, onLogout = logout)
+            } else {
+                // Pemeriksaan ini juga melindungi rute jika dibuka secara langsung.
+                AccessRestrictedScreen(role = role, onLogout = logout)
+            }
+        }
+
+        composable(Screen.AccessRestricted.route) {
+            AccessRestrictedScreen(
+                role = loginState.role ?: savedRole,
+                onLogout = logout
+            )
         }
 
         // ── Pelanggan ─────────────────────────────────────────────────────────
@@ -36,39 +168,39 @@ fun AppNavGraph(
             // TODO: PelangganListScreen(navController)
         }
         composable(Screen.PelangganDetail.route) { backStackEntry ->
-            val pelangganId = backStackEntry.arguments?.getString("pelangganId")?.toIntOrNull()
+            val pelangganId = backStackEntry.arguments?.getString("pelangganId")
             // TODO: PelangganDetailScreen(navController, pelangganId)
         }
         composable(Screen.PelangganForm.route) { backStackEntry ->
-            val pelangganId = backStackEntry.arguments?.getString("pelangganId")?.toIntOrNull()
+            val pelangganId = backStackEntry.arguments?.getString("pelangganId")
             // TODO: PelangganFormScreen(navController, pelangganId)
         }
 
         // ── Kendaraan ─────────────────────────────────────────────────────────
         composable(Screen.KendaraanList.route) { backStackEntry ->
-            val pelangganId = backStackEntry.arguments?.getString("pelangganId")?.toIntOrNull()
+            val pelangganId = backStackEntry.arguments?.getString("pelangganId")
             // TODO: KendaraanListScreen(navController, pelangganId)
         }
         composable(Screen.KendaraanDetail.route) { backStackEntry ->
-            val kendaraanId = backStackEntry.arguments?.getString("kendaraanId")?.toIntOrNull()
+            val kendaraanId = backStackEntry.arguments?.getString("kendaraanId")
             // TODO: KendaraanDetailScreen(navController, kendaraanId)
         }
         composable(Screen.KendaraanForm.route) { backStackEntry ->
-            val kendaraanId = backStackEntry.arguments?.getString("kendaraanId")?.toIntOrNull()
+            val kendaraanId = backStackEntry.arguments?.getString("kendaraanId")
             // TODO: KendaraanFormScreen(navController, kendaraanId)
         }
 
         // ── Servis ────────────────────────────────────────────────────────────
         composable(Screen.ServisList.route) { backStackEntry ->
-            val kendaraanId = backStackEntry.arguments?.getString("kendaraanId")?.toIntOrNull()
+            val kendaraanId = backStackEntry.arguments?.getString("kendaraanId")
             // TODO: ServisListScreen(navController, kendaraanId)
         }
         composable(Screen.ServisDetail.route) { backStackEntry ->
-            val servisId = backStackEntry.arguments?.getString("servisId")?.toIntOrNull()
+            val servisId = backStackEntry.arguments?.getString("servisId")
             // TODO: ServisDetailScreen(navController, servisId)
         }
         composable(Screen.ServisForm.route) { backStackEntry ->
-            val servisId = backStackEntry.arguments?.getString("servisId")?.toIntOrNull()
+            val servisId = backStackEntry.arguments?.getString("servisId")
             // TODO: ServisFormScreen(navController, servisId)
         }
 
@@ -77,7 +209,7 @@ fun AppNavGraph(
             // TODO: SparepartListScreen(navController)
         }
         composable(Screen.SparepartForm.route) { backStackEntry ->
-            val sparepartId = backStackEntry.arguments?.getString("sparepartId")?.toIntOrNull()
+            val sparepartId = backStackEntry.arguments?.getString("sparepartId")
             // TODO: SparepartFormScreen(navController, sparepartId)
         }
 
@@ -86,13 +218,13 @@ fun AppNavGraph(
             // TODO: UserListScreen(navController)
         }
         composable(Screen.UserForm.route) { backStackEntry ->
-            val userId = backStackEntry.arguments?.getString("userId")?.toIntOrNull()
+            val userId = backStackEntry.arguments?.getString("userId")
             // TODO: UserFormScreen(navController, userId)
         }
 
         // ── Invoice ───────────────────────────────────────────────────────────
         composable(Screen.InvoiceDetail.route) { backStackEntry ->
-            val servisId = backStackEntry.arguments?.getString("servisId")?.toIntOrNull()
+            val servisId = backStackEntry.arguments?.getString("servisId")
             // TODO: InvoiceDetailScreen(navController, servisId)
         }
     }

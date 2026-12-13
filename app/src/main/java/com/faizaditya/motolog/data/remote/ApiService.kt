@@ -7,7 +7,7 @@ import retrofit2.http.*
 /**
  * ApiService — Daftar seluruh endpoint REST API MotoLog.
  *
- * Base URL diatur di RetrofitClient (http://10.0.2.2:PORT/).
+ * Base URL diatur di RetrofitClient (default emulator: http://10.0.2.2:3000/api/).
  * Implementasi endpoint penuh akan ditambahkan bertahap per fitur.
  */
 interface ApiService {
@@ -17,11 +17,18 @@ interface ApiService {
     @POST("auth/login")
     suspend fun login(@Body request: LoginRequest): Response<BaseResponse<LoginResponse>>
 
+    // Request registrasi mengikuti kontrak endpoint backend /api/auth/register.
+    @POST("auth/register")
+    suspend fun register(@Body request: RegisterRequest): Response<BaseResponse<RegisterResponse>>
+
     @POST("auth/refresh")
-    suspend fun refreshToken(@Body request: RefreshTokenRequest): Response<RefreshTokenResponse>
+    suspend fun refreshToken(@Body request: RefreshTokenRequest): Response<BaseResponse<RefreshTokenResponse>>
 
     @POST("auth/logout")
     suspend fun logout(): Response<BaseResponse<Unit>>
+
+    @GET("auth/profile")
+    suspend fun getProfile(): Response<BaseResponse<UserProfileDto>>
 
     // ── Users ─────────────────────────────────────────────────────────────────
 
@@ -29,16 +36,19 @@ interface ApiService {
     suspend fun getUsers(): Response<BaseResponse<List<UserDto>>>
 
     @GET("users/{id}")
-    suspend fun getUserById(@Path("id") id: Int): Response<BaseResponse<UserDto>>
+    suspend fun getUserById(@Path("id") id: String): Response<BaseResponse<UserDto>>
+
+    @GET("users/mekanik")
+    suspend fun getMekanikList(): Response<BaseResponse<List<MechanicDto>>>
 
     @POST("users")
     suspend fun createUser(@Body user: UserDto): Response<BaseResponse<UserDto>>
 
     @PUT("users/{id}")
-    suspend fun updateUser(@Path("id") id: Int, @Body user: UserDto): Response<BaseResponse<UserDto>>
+    suspend fun updateUser(@Path("id") id: String, @Body user: UserDto): Response<BaseResponse<UserDto>>
 
     @DELETE("users/{id}")
-    suspend fun deleteUser(@Path("id") id: Int): Response<BaseResponse<Unit>>
+    suspend fun deleteUser(@Path("id") id: String): Response<BaseResponse<Unit>>
 
     // ── Pelanggan ─────────────────────────────────────────────────────────────
 
@@ -46,16 +56,16 @@ interface ApiService {
     suspend fun getPelanggan(): Response<BaseResponse<List<PelangganDto>>>
 
     @GET("pelanggan/{id}")
-    suspend fun getPelangganById(@Path("id") id: Int): Response<BaseResponse<PelangganDto>>
+    suspend fun getPelangganById(@Path("id") id: String): Response<BaseResponse<PelangganDto>>
 
     @POST("pelanggan")
     suspend fun createPelanggan(@Body pelanggan: PelangganDto): Response<BaseResponse<PelangganDto>>
 
     @PUT("pelanggan/{id}")
-    suspend fun updatePelanggan(@Path("id") id: Int, @Body pelanggan: PelangganDto): Response<BaseResponse<PelangganDto>>
+    suspend fun updatePelanggan(@Path("id") id: String, @Body pelanggan: PelangganDto): Response<BaseResponse<PelangganDto>>
 
     @DELETE("pelanggan/{id}")
-    suspend fun deletePelanggan(@Path("id") id: Int): Response<BaseResponse<Unit>>
+    suspend fun deletePelanggan(@Path("id") id: String): Response<BaseResponse<Unit>>
 
     // ── Kendaraan ─────────────────────────────────────────────────────────────
 
@@ -63,75 +73,73 @@ interface ApiService {
     suspend fun getKendaraan(): Response<BaseResponse<List<KendaraanDto>>>
 
     @GET("kendaraan/{id}")
-    suspend fun getKendaraanById(@Path("id") id: Int): Response<BaseResponse<KendaraanDto>>
+    suspend fun getKendaraanById(@Path("id") id: String): Response<BaseResponse<KendaraanDto>>
 
     @GET("kendaraan/pelanggan/{pelangganId}")
-    suspend fun getKendaraanByPelanggan(@Path("pelangganId") pelangganId: Int): Response<BaseResponse<List<KendaraanDto>>>
+    suspend fun getKendaraanByPelanggan(@Path("pelangganId") pelangganId: String): Response<BaseResponse<List<KendaraanDto>>>
 
     @POST("kendaraan")
     suspend fun createKendaraan(@Body kendaraan: KendaraanDto): Response<BaseResponse<KendaraanDto>>
 
     @PUT("kendaraan/{id}")
-    suspend fun updateKendaraan(@Path("id") id: Int, @Body kendaraan: KendaraanDto): Response<BaseResponse<KendaraanDto>>
+    suspend fun updateKendaraan(@Path("id") id: String, @Body kendaraan: KendaraanDto): Response<BaseResponse<KendaraanDto>>
 
     @DELETE("kendaraan/{id}")
-    suspend fun deleteKendaraan(@Path("id") id: Int): Response<BaseResponse<Unit>>
+    suspend fun deleteKendaraan(@Path("id") id: String): Response<BaseResponse<Unit>>
 
     // ── Sparepart ─────────────────────────────────────────────────────────────
 
     @GET("sparepart")
     suspend fun getSparepart(): Response<BaseResponse<List<SparepartDto>>>
 
+    @GET("sparepart/kategori")
+    suspend fun getKategoriSparepart(): Response<BaseResponse<List<String>>>
+
     @GET("sparepart/{id}")
-    suspend fun getSparepartById(@Path("id") id: Int): Response<BaseResponse<SparepartDto>>
+    suspend fun getSparepartById(@Path("id") id: String): Response<BaseResponse<SparepartDto>>
 
     @POST("sparepart")
     suspend fun createSparepart(@Body sparepart: SparepartDto): Response<BaseResponse<SparepartDto>>
 
     @PUT("sparepart/{id}")
-    suspend fun updateSparepart(@Path("id") id: Int, @Body sparepart: SparepartDto): Response<BaseResponse<SparepartDto>>
+    suspend fun updateSparepart(@Path("id") id: String, @Body sparepart: SparepartDto): Response<BaseResponse<SparepartDto>>
+
+    @PATCH("sparepart/{id}/stok")
+    suspend fun updateStok(
+        @Path("id") id: String,
+        @Body request: UpdateStokRequest
+    ): Response<BaseResponse<StockUpdateResponse>>
 
     @DELETE("sparepart/{id}")
-    suspend fun deleteSparepart(@Path("id") id: Int): Response<BaseResponse<Unit>>
+    suspend fun deleteSparepart(@Path("id") id: String): Response<BaseResponse<Unit>>
 
     // ── Servis ───────────────────────────────────────────────────────────────
 
     @GET("servis")
     suspend fun getServis(): Response<BaseResponse<List<ServisDto>>>
 
-    @GET("servis/{id}")
-    suspend fun getServisById(@Path("id") id: Int): Response<BaseResponse<ServisDto>>
+    @GET("servis/stats")
+    suspend fun getServisStats(): Response<BaseResponse<ServiceStatsDto>>
 
-    @GET("servis/kendaraan/{kendaraanId}")
-    suspend fun getServisByKendaraan(@Path("kendaraanId") kendaraanId: Int): Response<BaseResponse<List<ServisDto>>>
+    @GET("servis/{id}")
+    suspend fun getServisById(@Path("id") id: String): Response<BaseResponse<ServisDto>>
+
+    @GET("servis")
+    suspend fun getServisByKendaraan(@Query("kendaraan_id") kendaraanId: String): Response<BaseResponse<List<ServisDto>>>
 
     @POST("servis")
     suspend fun createServis(@Body servis: ServisDto): Response<BaseResponse<ServisDto>>
 
     @PUT("servis/{id}")
-    suspend fun updateServis(@Path("id") id: Int, @Body servis: ServisDto): Response<BaseResponse<ServisDto>>
+    suspend fun updateServis(@Path("id") id: String, @Body servis: ServisDto): Response<BaseResponse<ServisDto>>
+
+    @PATCH("servis/{id}/status")
+    suspend fun updateStatus(
+        @Path("id") id: String,
+        @Body request: UpdateStatusRequest
+    ): Response<BaseResponse<ServiceStatusResponse>>
 
     @DELETE("servis/{id}")
-    suspend fun deleteServis(@Path("id") id: Int): Response<BaseResponse<Unit>>
+    suspend fun deleteServis(@Path("id") id: String): Response<BaseResponse<Unit>>
 
-    // ── Detail Servis ─────────────────────────────────────────────────────────
-
-    @GET("servis/{servisId}/detail")
-    suspend fun getDetailServis(@Path("servisId") servisId: Int): Response<BaseResponse<List<DetailServisDto>>>
-
-    @POST("servis/{servisId}/detail")
-    suspend fun addDetailServis(@Path("servisId") servisId: Int, @Body detail: DetailServisDto): Response<BaseResponse<DetailServisDto>>
-
-    @PUT("servis/{servisId}/detail/{detailId}")
-    suspend fun updateDetailServis(
-        @Path("servisId") servisId: Int,
-        @Path("detailId") detailId: Int,
-        @Body detail: DetailServisDto
-    ): Response<BaseResponse<DetailServisDto>>
-
-    @DELETE("servis/{servisId}/detail/{detailId}")
-    suspend fun deleteDetailServis(
-        @Path("servisId") servisId: Int,
-        @Path("detailId") detailId: Int
-    ): Response<BaseResponse<Unit>>
 }
