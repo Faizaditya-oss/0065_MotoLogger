@@ -33,7 +33,11 @@ interface ApiService {
     // ── Users ─────────────────────────────────────────────────────────────────
 
     @GET("users")
-    suspend fun getUsers(): Response<BaseResponse<List<UserDto>>>
+    suspend fun getUsers(
+        @Query("search") search: String? = null,
+        @Query("page") page: Int = 1,
+        @Query("limit") limit: Int = 100
+    ): Response<BaseResponse<List<UserDto>>>
 
     @GET("users/{id}")
     suspend fun getUserById(@Path("id") id: String): Response<BaseResponse<UserDto>>
@@ -52,6 +56,9 @@ interface ApiService {
 
     // ── Pelanggan ─────────────────────────────────────────────────────────────
 
+    @GET("pelanggan/me")
+    suspend fun getMyPelanggan(): Response<BaseResponse<CustomerProfileDto>>
+
     @GET("pelanggan")
     suspend fun getPelanggan(): Response<BaseResponse<List<PelangganDto>>>
 
@@ -68,6 +75,9 @@ interface ApiService {
     suspend fun deletePelanggan(@Path("id") id: String): Response<BaseResponse<Unit>>
 
     // ── Kendaraan ─────────────────────────────────────────────────────────────
+
+    @GET("kendaraan/me")
+    suspend fun getMyKendaraan(): Response<BaseResponse<List<CustomerKendaraanDto>>>
 
     @GET("kendaraan")
     suspend fun getKendaraan(): Response<BaseResponse<List<KendaraanDto>>>
@@ -114,6 +124,9 @@ interface ApiService {
     suspend fun deleteSparepart(@Path("id") id: String): Response<BaseResponse<Unit>>
 
     // ── Servis ───────────────────────────────────────────────────────────────
+
+    @GET("servis/me")
+    suspend fun getMyServis(): Response<BaseResponse<List<CustomerServisDto>>>
 
     @GET("servis")
     suspend fun getServis(): Response<BaseResponse<List<ServisDto>>>

@@ -28,6 +28,18 @@ Project akhir mata kuliah Pengembangan Aplikasi Mobile 2026.
 
 Otorisasi dilakukan berdasarkan peran; layar admin tidak ditampilkan untuk akun mekanik atau pelanggan.
 
+### Matriks Hak Akses Acuan SRS
+
+SRS `D:\README.md` menjadi acuan hak akses aplikasi. Jika ringkasan README backend berbeda, pembatasan pada SRS yang berlaku sampai SRS direvisi secara eksplisit.
+
+| Peran | Hak akses yang dikerjakan di aplikasi |
+|---|---|
+| **Admin** | CRUDS penuh untuk akun staf (Admin/Mekanik), sparepart, pelanggan, kendaraan, dan transaksi servis. Dapat melihat seluruh servis, menetapkan mekanik, serta mengelola detail servis dan tagihan. |
+| **Mekanik** | Hanya membaca antrean/detail servis yang ditugaskan kepadanya; mengubah status servis dan mencatat sparepart pada servis tersebut. Boleh melihat konteks kendaraan yang diperlukan untuk pekerjaan. Tidak mengelola CRUDS master pelanggan, kendaraan, akun, atau inventaris. Stok hanya berubah melalui pencatatan detail servis sesuai aturan transaksi. |
+| **Pelanggan** | Read-only untuk profil, kendaraan, progres/riwayat servis miliknya sendiri; melihat rekomendasi servis serta membaca/mengekspor nota lokal. Tidak dapat membaca atau mengubah data pelanggan lain. |
+
+Pembatasan harus ditegakkan pada UI **dan** setiap endpoint backend. Role pada token menentukan akses; ID yang dikirim klien tidak boleh memperluas cakupan data.
+
 ---
 
 ## Arsitektur
@@ -153,12 +165,12 @@ Backend Express berada di `D:\StrukturBackend_MotoLogger\0065_API_MotoLog` dan m
 
 | # | Fitur | Status |
 |---|-------|--------|
-| 1 | 🔐 Autentikasi & Dashboard per Peran | 🟡 Proses — login/register sudah dicoba; dashboard admin dan mekanik memeriksa peran server; dashboard pelanggan menyusul |
+| 1 | 🔐 Autentikasi & Dashboard per Peran | 🟡 Implementasi selesai; build dan pemeriksaan UI akhir di Android Studio masih perlu dilakukan |
 | 2 | 👥 CRUDS Pelanggan | ⬜ Belum |
 | 3 | 🏍️ CRUDS Kendaraan & Foto Lokal | ⬜ Belum |
 | 4 | 🔧 CRUDS Servis & DetailServis | ⬜ Belum |
 | 5 | 🔩 CRUDS Sparepart | ⬜ Belum |
-| 6 | 👨‍🔧 CRUDS User / Mekanik | ⬜ Belum |
+| 6 | 👨‍🔧 CRUDS User / Mekanik | 🟡 Proses — layar Admin untuk daftar, pencarian, tambah, ubah, dan nonaktifkan akun staf sudah dibuat; verifikasi Android Studio masih perlu dilakukan |
 | 7 | 📄 Rekomendasi Servis Berkala & Nota PDF Lokal | ⬜ Belum |
 
 ---
@@ -166,6 +178,8 @@ Backend Express berada di `D:\StrukturBackend_MotoLogger\0065_API_MotoLog` dan m
 ## Entitas Data
 
 > Kontrak registrasi saat ini memakai `POST /api/auth/register` dengan field `nama`, `email`, `password`, `no_hp`, dan `alamat`. Backend menetapkan role `pelanggan` dan membuat profil akun. Database yang belum mempunyai kolom relasi akun perlu menjalankan migrasi pelanggan terlebih dahulu.
+
+Dashboard pelanggan memakai endpoint `GET /api/pelanggan/me`, `GET /api/kendaraan/me`, dan `GET /api/servis/me`. Backend mengambil relasi data dari identitas pada access token, bukan dari ID pelanggan yang dikirim aplikasi.
 
 | Entitas | Field Utama |
 |---|---|
@@ -191,6 +205,17 @@ ERD lengkap akan ditambahkan setelah diagram final tersedia.
 
 Pengerjaan dibagi menjadi perubahan kecil yang dapat ditinjau dan dicatat dengan commit bermakna. Target tata kelola SRS adalah minimal 30 commit bertahap selama seluruh pengembangan; satu commit tidak mewakili satu modul besar. Status fitur pada tabel di atas diperbarui berkala.
 
+### Urutan implementasi berdasarkan SRS dan dependensi data
+
+Pengerjaan diselesaikan per peran: tuntaskan seluruh fitur peran aktif sebelum berpindah peran. Urutan modul Admin mengikuti alur UC-03 sampai UC-07 pada SRS agar data prasyarat transaksi tersedia:
+
+1. **Admin — CRUDS penuh:** (a) akun Admin/Mekanik (REQ-28–32), (b) inventaris sparepart (REQ-23–27), (c) pelanggan termasuk pelanggan walk-in (REQ-6–10), (d) kendaraan dan foto lokal (REQ-11–16), (e) work order/detail servis (REQ-17–22). Untuk setiap modul, implementasikan dan verifikasi Create, Read, Update, Delete, Search sebelum melanjutkan modul berikutnya.
+2. **Mekanik — operasional servis:** antrean dan detail hanya untuk servis yang ditugaskan (UC-08), pembaruan status dan pemakaian sparepart (UC-09–10), termasuk validasi stok dan hitung biaya. Tidak diberi CRUDS penuh atas data master.
+3. **Pelanggan — pemantauan mandiri:** hanya data milik akun aktif (UC-11–12), rekomendasi berkala (UC-13), serta ekspor dan pembacaan nota lokal (UC-14); fitur data server bersifat read-only.
+4. **Verifikasi lintas peran:** uji penolakan akses di API dan navigasi/UI untuk setiap modul sebelum menandai tahap selesai.
+
+Implementasi fitur selanjutnya dimulai dari **Admin — CRUDS akun staf**. Fitur dashboard yang sudah ada merupakan fondasi, belum dihitung sebagai penyelesaian CRUDS.
+
 ---
 
 ### 📅 Minggu 2 (Target) - Testing & Documentation
@@ -198,7 +223,7 @@ Pengerjaan dibagi menjadi perubahan kecil yang dapat ditinjau dan dicatat dengan
 
 - [ ] Verifikasi integrasi dan responsivitas dashboard
 - [x] Membuat dashboard admin dan mekanik
-- [ ] Membuat dashboard pelanggan
+- [x] Membuat dashboard pelanggan dan endpoint data milik akun
 - [x] Memisahkan tampilan dashboard berdasarkan peran akun
 - [ ] 
 - [ ] 

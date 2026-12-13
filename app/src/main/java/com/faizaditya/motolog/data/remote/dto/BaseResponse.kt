@@ -68,12 +68,14 @@ data class UpdateStatusRequest(
 
 data class UserDto(
     @SerializedName("id")          val id: String,
+    @SerializedName("username")    val username: String,
     @SerializedName("nama_lengkap") val nama: String,
     @SerializedName("email")       val email: String,
     @SerializedName("role")        val role: String,          // admin | mekanik | pelanggan
     @SerializedName("foto_profil") val fotoProfil: String?,
     @SerializedName("no_telepon") val noTelepon: String?,
-    @SerializedName("is_active")   val isActive: Boolean
+    @SerializedName("is_active")   val isActive: Boolean,
+    @SerializedName("password")    val password: String? = null
 )
 
 data class MechanicDto(
@@ -133,6 +135,40 @@ data class MechanicServisDto(
     @SerializedName("nomor_polisi") val nomorPolisi: String?,
     @SerializedName("pelanggan_nama") val pelangganNama: String?,
     @SerializedName("pelanggan_telepon") val pelangganTelepon: String?
+)
+
+data class CustomerKendaraanDto(
+    @SerializedName("id") val id: String,
+    @SerializedName("pelanggan_id") val pelangganId: String,
+    @SerializedName("merk") val merk: String,
+    @SerializedName("model") val model: String,
+    @SerializedName("tahun") val tahun: Int?,
+    @SerializedName("nomor_polisi") val nomorPolisi: String,
+    @SerializedName("warna") val warna: String?
+)
+
+data class CustomerProfileDto(
+    @SerializedName("id") val id: String,
+    @SerializedName("user_id") val userId: String?,
+    @SerializedName("nama_lengkap") val nama: String,
+    @SerializedName("no_telepon") val noTelepon: String?,
+    @SerializedName("email") val email: String?,
+    @SerializedName("alamat") val alamat: String?
+)
+
+data class CustomerServisDto(
+    @SerializedName("id") val id: String,
+    @SerializedName("nomor_servis") val nomorServis: String,
+    @SerializedName("status") val status: String,
+    @SerializedName("keluhan") val keluhan: String,
+    @SerializedName("total_biaya") val totalBiaya: BigDecimal?,
+    @SerializedName("tanggal_masuk") val tanggalMasuk: String,
+    @SerializedName("tanggal_selesai") val tanggalSelesai: String?,
+    @SerializedName("tanggal_diambil") val tanggalDiambil: String?,
+    @SerializedName("kendaraan_id") val kendaraanId: String,
+    @SerializedName("nomor_polisi") val nomorPolisi: String?,
+    @SerializedName("merk") val merk: String?,
+    @SerializedName("model") val model: String?
 )
 
 // ── Pelanggan ─────────────────────────────────────────────────────────────────

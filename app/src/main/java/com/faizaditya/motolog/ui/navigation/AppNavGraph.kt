@@ -24,12 +24,14 @@ import com.faizaditya.motolog.ui.screens.auth.RegisterViewModelFactory
 import com.faizaditya.motolog.ui.screens.dashboard.AccessRestrictedScreen
 import com.faizaditya.motolog.ui.screens.dashboard.AdminDashboardScreen
 import com.faizaditya.motolog.ui.screens.dashboard.MechanicDashboardScreen
+import com.faizaditya.motolog.ui.screens.dashboard.CustomerDashboardScreen
+import com.faizaditya.motolog.ui.screens.users.UserManagementScreen
 import kotlinx.coroutines.launch
 
 /**
  * AppNavGraph — NavHost utama aplikasi MotoLog.
  *
- * Layar-layar masih berupa placeholder (TODO) dan akan diisi bertahap per fitur.
+ * Layar fitur dihubungkan bertahap setelah modulnya tersedia.
  * Rute awal: Screen.Login.
  */
 @Composable
@@ -56,7 +58,7 @@ fun AppNavGraph(
         val destination = when (role?.lowercase()) {
             "admin" -> Screen.Dashboard.route
             "mekanik" -> Screen.MechanicDashboard.route
-            "pelanggan" -> Screen.AccessRestricted.route
+            "pelanggan" -> Screen.CustomerDashboard.route
             else -> Screen.Login.route
         }
         navController.navigate(destination) {
@@ -151,7 +153,11 @@ fun AppNavGraph(
         composable(Screen.Dashboard.route) {
             val role = loginState.role ?: savedRole
             if (role.equals("admin", ignoreCase = true)) {
-                AdminDashboardScreen(apiService = apiService, onLogout = logout)
+                AdminDashboardScreen(
+                    apiService = apiService,
+                    onLogout = logout,
+                    onManageUsers = { navController.navigate(Screen.UserList.route) }
+                )
             } else {
                 // Pemeriksaan ini juga melindungi rute jika dibuka secara langsung.
                 AccessRestrictedScreen(role = role, onLogout = logout)
@@ -162,6 +168,15 @@ fun AppNavGraph(
             val role = loginState.role ?: savedRole
             if (role.equals("mekanik", ignoreCase = true)) {
                 MechanicDashboardScreen(apiService = apiService, onLogout = logout)
+            } else {
+                AccessRestrictedScreen(role = role, onLogout = logout)
+            }
+        }
+
+        composable(Screen.CustomerDashboard.route) {
+            val role = loginState.role ?: savedRole
+            if (role.equals("pelanggan", ignoreCase = true)) {
+                CustomerDashboardScreen(apiService = apiService, onLogout = logout)
             } else {
                 AccessRestrictedScreen(role = role, onLogout = logout)
             }
@@ -226,7 +241,12 @@ fun AppNavGraph(
 
         // ── Users / Mekanik ───────────────────────────────────────────────────
         composable(Screen.UserList.route) {
-            // TODO: UserListScreen(navController)
+            val role = loginState.role ?: savedRole
+            if (role.equals("admin", ignoreCase = true)) {
+                UserManagementScreen(api = apiService, onBack = { navController.popBackStack() })
+            } else {
+                AccessRestrictedScreen(role = role, onLogout = logout)
+            }
         }
         composable(Screen.UserForm.route) { backStackEntry ->
             val userId = backStackEntry.arguments?.getString("userId")

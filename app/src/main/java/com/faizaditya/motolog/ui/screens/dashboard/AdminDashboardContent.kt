@@ -36,7 +36,8 @@ import java.util.Locale
 @Composable
 fun AdminDashboardScreen(
     apiService: ApiService,
-    onLogout: () -> Unit
+    onLogout: () -> Unit,
+    onManageUsers: () -> Unit
 ) {
     val dashboardViewModel: AdminDashboardViewModel = viewModel(
         factory = AdminDashboardViewModelFactory(apiService)
@@ -46,7 +47,8 @@ fun AdminDashboardScreen(
     AdminDashboardContent(
         state = state,
         onRefresh = dashboardViewModel::refresh,
-        onLogout = onLogout
+        onLogout = onLogout,
+        onManageUsers = onManageUsers
     )
 }
 
@@ -55,13 +57,17 @@ fun AdminDashboardScreen(
 private fun AdminDashboardContent(
     state: AdminDashboardUiState,
     onRefresh: () -> Unit,
-    onLogout: () -> Unit
+    onLogout: () -> Unit,
+    onManageUsers: () -> Unit
 ) {
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Dashboard Admin") },
-                actions = { TextButton(onClick = onLogout) { Text("Keluar") } }
+                actions = {
+                    TextButton(onClick = onManageUsers) { Text("Akun staf") }
+                    TextButton(onClick = onLogout) { Text("Keluar") }
+                }
             )
         }
     ) { innerPadding ->
