@@ -193,4 +193,36 @@ Pengerjaan dibagi menjadi perubahan kecil yang dapat ditinjau dan dicatat dengan
 
 ---
 
+### 📅 Minggu 2 (Target) - Testing & Documentation
+**Status: ⏳ BELUM MULAI**
+
+- [x] Test integrasi dan responsivitas 
+- [x] Membuat Admin, Mekanik, Customer Dashboard
+- [x] Memastikan bahwa tampilan dashboard sesuai user
+- [ ] 
+- [ ] 
+- [ ] 
+
+---
+
+### 📅 Minggu 3 (Target) - Advanced Features
+**Status: ⏳ BELUM MULAI**
+
+- [ ] 
+- [ ] 
+- [ ] 
+- [ ] 
+
+---
+
+### 📅 Minggu 4 (Target) - Production Ready
+**Status: ⏳ BELUM MULAI**
+
+- [ ]
+- [ ] 
+- [ ] 
+
+
+---
+
 *MotoLog © 2026 — Faiz Aditya*
