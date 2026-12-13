@@ -4,6 +4,30 @@
 
 Aplikasi Android native untuk bengkel motor yang memungkinkan pencatatan data pelanggan, kendaraan, servis, sparepart, serta pembuatan nota PDF secara lokal.
 
+Project akhir mata kuliah Pengembangan Aplikasi Mobile 2026.
+
+| Identitas | Nilai |
+|---|---|
+| Nama | Faiz Aditya |
+| NIM | 20240140065 |
+| Kelas | C |
+
+### Tujuan
+
+- Mencatat data pelanggan, kendaraan, servis, dan stok sparepart secara terpusat.
+- Menyediakan riwayat servis yang dapat ditelusuri per kendaraan.
+- Memberi rekomendasi servis berikutnya berdasarkan data riwayat.
+
+### Peran Pengguna
+
+| Peran | Hak akses |
+|---|---|
+| Admin | Mengelola data bengkel, pengguna, pelanggan, servis, dan sparepart. |
+| Mekanik | Melihat servis yang ditugaskan dan memperbarui pengerjaannya. |
+| Pelanggan | Melihat kendaraan dan riwayat servis miliknya. |
+
+Otorisasi dilakukan berdasarkan peran; layar admin tidak ditampilkan untuk akun mekanik atau pelanggan.
+
 ---
 
 ## Arsitektur
@@ -151,6 +175,15 @@ Backend Express berada di `D:\StrukturBackend_MotoLogger\0065_API_MotoLog` dan m
 | **Servis** | id, kendaraan_id, mekanik_id, tanggal_masuk, keluhan, status, km_saat_servis, biaya_jasa, total_biaya |
 | **Sparepart** | id, kode, nama, kategori, stok, harga_beli, harga_jual, is_active |
 | **DetailServis** | id, servis_id, sparepart_id, jumlah, harga_satuan |
+
+### Relasi
+
+- Pelanggan 1 : N Kendaraan
+- Kendaraan 1 : N Servis
+- User (mekanik) 1 : N Servis
+- Servis N : M Sparepart melalui DetailServis
+
+ERD lengkap akan ditambahkan setelah diagram final tersedia.
 
 ---
 
