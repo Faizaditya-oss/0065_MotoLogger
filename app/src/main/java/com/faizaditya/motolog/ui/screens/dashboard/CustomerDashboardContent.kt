@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -27,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.delay
 import com.faizaditya.motolog.data.remote.ApiService
 import com.faizaditya.motolog.data.remote.dto.CustomerKendaraanDto
 import com.faizaditya.motolog.data.remote.dto.CustomerServisDto
@@ -40,10 +42,16 @@ fun CustomerDashboardScreen(
         factory = CustomerDashboardViewModelFactory(apiService)
     )
     val state by dashboardViewModel.uiState.collectAsState()
+    LaunchedEffect(dashboardViewModel) {
+        while (true) {
+            delay(15_000)
+            dashboardViewModel.refresh(silent = true)
+        }
+    }
 
     CustomerDashboardContent(
         state = state,
-        onRefresh = dashboardViewModel::refresh,
+        onRefresh = { dashboardViewModel.refresh() },
         onLogout = onLogout
     )
 }

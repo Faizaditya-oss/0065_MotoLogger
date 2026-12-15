@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +35,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.delay
 import com.faizaditya.motolog.data.remote.ApiService
 import com.faizaditya.motolog.data.remote.dto.KendaraanDto
 import com.faizaditya.motolog.data.remote.dto.MechanicDto
@@ -45,7 +47,7 @@ import java.text.NumberFormat
 import java.util.Locale
 
 private val serviceStatuses = listOf(
-    "menunggu" to "Belum diperbaiki",
+    "menunggu" to "Menunggu",
     "proses" to "Dikerjakan",
     "selesai" to "Selesai",
     "batal" to "Dibatalkan",
@@ -56,6 +58,12 @@ private val serviceStatuses = listOf(
 fun ServiceManagementScreen(api: ApiService, onBack: () -> Unit) {
     val vm: ServiceManagementViewModel = viewModel(factory = ServiceManagementViewModelFactory(api))
     val state by vm.state.collectAsState()
+    LaunchedEffect(vm) {
+        while (true) {
+            delay(15_000)
+            vm.refresh(silent = true)
+        }
+    }
     var editor by remember { mutableStateOf<ServisDto?>(null) }
     var creating by remember { mutableStateOf(false) }
     var statusTarget by remember { mutableStateOf<ServisDto?>(null) }
@@ -65,7 +73,7 @@ fun ServiceManagementScreen(api: ApiService, onBack: () -> Unit) {
         state = state,
         onBack = onBack,
         onSearch = vm::onSearchChanged,
-        onRefresh = vm::refresh,
+        onRefresh = { vm.refresh() },
         onCreate = { editor = null; creating = true },
         onEdit = { editor = it; creating = false },
         onStatus = { statusTarget = it },
@@ -102,7 +110,7 @@ fun ServiceManagementScreen(api: ApiService, onBack: () -> Unit) {
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
             title = { Text("Hapus pesanan?") },
-            text = { Text("Pesanan ${service.nomorServis} hanya dapat dihapus jika statusnya belum diperbaiki atau dibatalkan. Stok sparepart akan dikembalikan.") },
+            text = { Text("Pesanan ${service.nomorServis} hanya dapat dihapus jika statusnya menunggu atau dibatalkan. Stok sparepart akan dikembalikan.") },
             confirmButton = {
                 TextButton(enabled = !state.saving, onClick = { vm.delete(service); deleteTarget = null }) { Text("Hapus") }
             },

@@ -146,7 +146,7 @@ interface ApiService {
         @Query("limit") limit: Int = 100
     ): Response<BaseResponse<List<ServisDto>>>
 
-    @GET("servis")
+    @GET("servis/mekanik/saya")
     suspend fun getCurrentMechanicServis(
         @Query("page") page: Int = 1,
         @Query("limit") limit: Int = 50

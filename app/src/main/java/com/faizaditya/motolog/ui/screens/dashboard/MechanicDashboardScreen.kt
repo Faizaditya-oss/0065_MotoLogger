@@ -49,8 +49,8 @@ class MechanicDashboardViewModel(private val apiService: ApiService) : ViewModel
         refresh()
     }
 
-    fun refresh() {
-        viewModelScope.launch { loadDashboard(showLoading = true) }
+    fun refresh(silent: Boolean = false) {
+        viewModelScope.launch { loadDashboard(showLoading = !silent) }
     }
 
     fun updateStatus(serviceId: String, status: String) {
@@ -233,11 +233,44 @@ class MechanicDashboardViewModel(private val apiService: ApiService) : ViewModel
 
             val ordersResponse = apiService.getCurrentMechanicServis()
             val ordersBody = ordersResponse.body()
-            if (!ordersResponse.isSuccessful || ordersBody?.success != true) {
+            val assignedOrders = if (ordersResponse.isSuccessful && ordersBody?.success == true) {
+                ordersBody.data.orEmpty()
+            } else if (ordersResponse.code() == 404 || ordersResponse.code() == 405) {
+                // Backward compatibility while a running backend still exposes only GET /servis.
+                // That endpoint scopes mechanic results to req.user.id; keep only active work here.
+                val legacyResponse = apiService.getServis(limit = 100)
+                val legacyBody = legacyResponse.body()
+                if (!legacyResponse.isSuccessful || legacyBody?.success != true) {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            errorMessage = legacyBody?.message
+                                ?: "Antrean mekanik belum tersedia. Restart backend agar rute antrean terbaru dimuat."
+                        )
+                    }
+                    return
+                }
+                legacyBody.data.orEmpty()
+                    .filter { it.status.equals("menunggu", true) || it.status.equals("proses", true) }
+                    .map { service ->
+                        MechanicServisDto(
+                            id = service.id,
+                            nomorServis = service.nomorServis,
+                            status = service.status,
+                            keluhan = service.keluhan,
+                            tanggalMasuk = service.tanggalMasuk,
+                            merk = service.merk,
+                            model = service.model,
+                            nomorPolisi = service.nomorPolisi,
+                            pelangganNama = service.pelangganNama,
+                            pelangganTelepon = service.pelangganTelepon
+                        )
+                    }
+            } else {
                 _uiState.update {
                     it.copy(
                         isLoading = false,
-                        errorMessage = ordersBody?.message ?: "Daftar pesanan belum dapat dimuat."
+                        errorMessage = ordersBody?.message ?: "Antrean pesanan gagal dimuat (HTTP ${ordersResponse.code()})."
                     )
                 }
                 return
@@ -248,7 +281,7 @@ class MechanicDashboardViewModel(private val apiService: ApiService) : ViewModel
                     isLoading = false,
                     mechanicName = profile.nama,
                     summary = summary,
-                    orders = ordersBody.data.orEmpty(),
+                    orders = assignedOrders,
                     accessDenied = false
                 )
             }

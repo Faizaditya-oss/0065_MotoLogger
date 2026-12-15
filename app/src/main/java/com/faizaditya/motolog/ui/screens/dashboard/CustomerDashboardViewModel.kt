@@ -31,9 +31,9 @@ class CustomerDashboardViewModel(private val apiService: ApiService) : ViewModel
         refresh()
     }
 
-    fun refresh() {
+    fun refresh(silent: Boolean = false) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null, accessDenied = false) }
+            _uiState.update { it.copy(isLoading = !silent, errorMessage = null, accessDenied = false) }
             loadDashboard()
         }
     }

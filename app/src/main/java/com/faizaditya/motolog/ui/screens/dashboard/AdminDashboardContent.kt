@@ -93,7 +93,7 @@ private fun AdminDashboardContent(
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Ringkasan bengkel", style = MaterialTheme.typography.headlineSmall)
                 Text(
-                    "Pantau pekerjaan servis dan pendapatan bengkel.",
+                    "Status servis diperbarui otomatis setiap 15 detik.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -150,7 +150,11 @@ private fun AdminServiceSummary(summary: ServiceSummaryDto) {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             MetricCard("Dikerjakan", summary.proses ?: 0, Modifier.weight(1f))
-            MetricCard("Selesai", (summary.selesai ?: 0) + (summary.diambil ?: 0), Modifier.weight(1f))
+            MetricCard("Selesai", summary.selesai ?: 0, Modifier.weight(1f))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            MetricCard("Diambil", summary.diambil ?: 0, Modifier.weight(1f))
+            MetricCard("Dibatalkan", summary.batal ?: 0, Modifier.weight(1f))
         }
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(18.dp)) {

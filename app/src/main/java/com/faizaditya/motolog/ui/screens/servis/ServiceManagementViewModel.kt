@@ -55,7 +55,9 @@ class ServiceManagementViewModel(private val api: ApiService) : ViewModel() {
         }
     }
 
-    fun refresh() = viewModelScope.launch { loadAll() }
+    fun refresh(silent: Boolean = false) = viewModelScope.launch {
+        if (silent) loadServices(_state.value.search, showLoading = false) else loadAll()
+    }
 
     fun save(service: ServisDto, isCreate: Boolean) = viewModelScope.launch {
         _state.value = _state.value.copy(saving = true, error = null, notice = null)
@@ -133,8 +135,8 @@ class ServiceManagementViewModel(private val api: ApiService) : ViewModel() {
         loadServices(_state.value.search)
     }
 
-    private suspend fun loadServices(search: String = _state.value.search) {
-        _state.value = _state.value.copy(loading = true, error = null)
+    private suspend fun loadServices(search: String = _state.value.search, showLoading: Boolean = true) {
+        _state.value = _state.value.copy(loading = showLoading, error = null)
         runCatching { api.getServis(search = search.takeIf(String::isNotBlank)) }.onSuccess { response ->
             val body = response.body()
             if (response.isSuccessful && body?.success == true) {

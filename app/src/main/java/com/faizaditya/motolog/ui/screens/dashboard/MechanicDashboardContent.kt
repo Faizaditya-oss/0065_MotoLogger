@@ -24,6 +24,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -31,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.delay
 import com.faizaditya.motolog.data.remote.ApiService
 import com.faizaditya.motolog.data.remote.dto.MechanicServisDto
 import com.faizaditya.motolog.data.remote.dto.ServiceSummaryDto
@@ -47,10 +49,16 @@ fun MechanicDashboardScreen(
         factory = MechanicDashboardViewModelFactory(apiService)
     )
     val state by dashboardViewModel.uiState.collectAsState()
+    LaunchedEffect(dashboardViewModel) {
+        while (true) {
+            delay(15_000)
+            dashboardViewModel.refresh(silent = true)
+        }
+    }
 
     MechanicDashboardContent(
         state = state,
-        onRefresh = dashboardViewModel::refresh,
+        onRefresh = { dashboardViewModel.refresh() },
         onUpdateStatus = dashboardViewModel::updateStatus,
         onManageParts = dashboardViewModel::manageParts,
         onAddPart = dashboardViewModel::addPart,
@@ -136,11 +144,11 @@ private fun MechanicDashboardContent(
                     state.errorMessage?.let {
                         Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                     }
-                    Text("Pesanan saya", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                    Text("Antrean tugas saya", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                     if (state.orders.isEmpty()) {
                         Card(modifier = Modifier.fillMaxWidth()) {
                             Text(
-                                "Belum ada pesanan yang ditugaskan kepada Anda.",
+                                "Belum ada pesanan aktif yang ditugaskan kepada Anda.",
                                 modifier = Modifier.padding(20.dp),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
