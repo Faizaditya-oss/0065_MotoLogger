@@ -168,6 +168,9 @@ private fun CustomerVehicleCard(vehicle: CustomerKendaraanDto) {
             vehicle.warna?.takeIf(String::isNotBlank)?.let {
                 Text("Warna: $it", style = MaterialTheme.typography.bodySmall)
             }
+            vehicle.kmTerakhir?.let {
+                Text("Kilometer terakhir: $it km", style = MaterialTheme.typography.bodySmall)
+            }
         }
     }
 }

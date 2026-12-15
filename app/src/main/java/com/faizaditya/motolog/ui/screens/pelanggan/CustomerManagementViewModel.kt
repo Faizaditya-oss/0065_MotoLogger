@@ -1,0 +1,163 @@
+package com.faizaditya.motolog.ui.screens.pelanggan
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.faizaditya.motolog.data.remote.ApiService
+import com.faizaditya.motolog.data.remote.dto.PelangganDto
+import com.faizaditya.motolog.data.remote.dto.KendaraanDto
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import org.json.JSONObject
+
+data class CustomerManagementState(
+    val customers: List<PelangganDto> = emptyList(),
+    val selectedCustomer: PelangganDto? = null,
+    val vehicles: List<KendaraanDto> = emptyList(),
+    val isLoadingVehicles: Boolean = false,
+    val search: String = "",
+    val isLoading: Boolean = true,
+    val isSaving: Boolean = false,
+    val accessDenied: Boolean = false,
+    val error: String? = null,
+    val notice: String? = null
+)
+
+class CustomerManagementViewModel(private val api: ApiService) : ViewModel() {
+    private val _state = MutableStateFlow(CustomerManagementState())
+    val state: StateFlow<CustomerManagementState> = _state.asStateFlow()
+    private var searchJob: Job? = null
+
+    init {
+        viewModelScope.launch {
+            runCatching { api.getProfile() }.onSuccess { response ->
+                if (!response.isSuccessful || !response.body()?.data?.role.equals("admin", true)) {
+                    _state.value = _state.value.copy(isLoading = false, accessDenied = true)
+                } else {
+                    loadCustomers()
+                }
+            }.onFailure {
+                _state.value = _state.value.copy(isLoading = false, error = "Tidak dapat memverifikasi akun Admin.")
+            }
+        }
+    }
+
+    fun onSearchChanged(value: String) {
+        _state.value = _state.value.copy(search = value, error = null)
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch {
+            delay(300)
+            loadCustomers(value)
+        }
+    }
+
+    fun refresh() = viewModelScope.launch { loadCustomers(_state.value.search) }
+
+    fun clearMessages() {
+        _state.value = _state.value.copy(error = null, notice = null)
+    }
+
+    fun openVehicles(customer: PelangganDto) = viewModelScope.launch {
+        _state.value = _state.value.copy(selectedCustomer = customer, vehicles = emptyList(), isLoadingVehicles = true, error = null)
+        loadVehicles(customer)
+    }
+
+    fun closeVehicles() {
+        _state.value = _state.value.copy(selectedCustomer = null, vehicles = emptyList(), error = null)
+    }
+
+    fun createVehicle(vehicle: KendaraanDto, onCreated: () -> Unit = {}) = viewModelScope.launch {
+        _state.value = _state.value.copy(isSaving = true, error = null)
+        val response = runCatching { api.createKendaraan(vehicle) }.getOrNull()
+        if (response == null || !response.isSuccessful || response.body()?.success != true) {
+            _state.value = _state.value.copy(
+                isSaving = false,
+                error = response?.body()?.message ?: responseError(response?.errorBody()?.string()) ?: "Kendaraan gagal ditambahkan. Periksa data dan koneksi backend."
+            )
+            return@launch
+        }
+        _state.value = _state.value.copy(isSaving = false, notice = "Kendaraan berhasil ditambahkan untuk ${_state.value.selectedCustomer?.nama.orEmpty()}.")
+        onCreated()
+        _state.value.selectedCustomer?.let { loadVehicles(it) }
+        loadCustomers(_state.value.search)
+    }
+
+    fun save(customer: PelangganDto, isCreate: Boolean, onSaved: () -> Unit = {}) = viewModelScope.launch {
+        _state.value = _state.value.copy(isSaving = true, error = null, notice = null)
+        val result = runCatching {
+            if (isCreate) api.createPelanggan(customer) else api.updatePelanggan(customer.id, customer)
+        }
+        val response = result.getOrNull()
+        if (response == null) {
+            _state.value = _state.value.copy(isSaving = false, error = "Koneksi gagal. Periksa backend lalu coba lagi.")
+            return@launch
+        }
+        if (!response.isSuccessful || response.body()?.success != true) {
+            _state.value = _state.value.copy(isSaving = false, error = response.body()?.message ?: responseError(response.errorBody()?.string()) ?: "Data pelanggan gagal disimpan (${response.code()}).")
+            return@launch
+        }
+        _state.value = _state.value.copy(isSaving = false, notice = if (isCreate) "Pelanggan berhasil ditambahkan." else "Data pelanggan berhasil diperbarui.")
+        onSaved()
+        loadCustomers(_state.value.search)
+    }
+
+    fun delete(customer: PelangganDto) = viewModelScope.launch {
+        _state.value = _state.value.copy(isSaving = true, error = null, notice = null)
+        val result = runCatching { api.deletePelanggan(customer.id) }
+        val response = result.getOrNull()
+        if (response == null) {
+            _state.value = _state.value.copy(isSaving = false, error = "Koneksi gagal saat menghapus pelanggan.")
+            return@launch
+        }
+        if (!response.isSuccessful || response.body()?.success != true) {
+            _state.value = _state.value.copy(isSaving = false, error = response.body()?.message ?: responseError(response.errorBody()?.string()) ?: "Pelanggan tidak dapat dihapus (${response.code()}).")
+            return@launch
+        }
+        _state.value = _state.value.copy(isSaving = false, notice = "Pelanggan ${customer.nama} berhasil dihapus.")
+        loadCustomers(_state.value.search)
+    }
+
+    private suspend fun loadCustomers(search: String = _state.value.search) {
+        _state.value = _state.value.copy(isLoading = true, error = null)
+        val result = runCatching { api.getPelanggan(search = search.takeIf(String::isNotBlank)) }
+        val response = result.getOrNull()
+        if (response == null) {
+            _state.value = _state.value.copy(isLoading = false, error = "Koneksi gagal. Periksa backend lalu coba lagi.")
+            return
+        }
+        val body = response.body()
+        if (!response.isSuccessful || body?.success != true) {
+            _state.value = _state.value.copy(isLoading = false, error = body?.message ?: responseError(response.errorBody()?.string()) ?: "Daftar pelanggan gagal dimuat (${response.code()}).")
+            return
+        }
+        _state.value = _state.value.copy(customers = body.data.orEmpty(), isLoading = false)
+    }
+
+    private suspend fun loadVehicles(customer: PelangganDto) {
+        val response = runCatching { api.getKendaraanByPelanggan(customer.id) }.getOrNull()
+        if (response == null || !response.isSuccessful || response.body()?.success != true) {
+            _state.value = _state.value.copy(
+                isLoadingVehicles = false,
+                error = response?.body()?.message ?: responseError(response?.errorBody()?.string()) ?: "Kendaraan pelanggan gagal dimuat."
+            )
+            return
+        }
+        _state.value = _state.value.copy(vehicles = response.body()?.data.orEmpty(), isLoadingVehicles = false)
+    }
+
+    private fun responseError(raw: String?): String? = runCatching {
+        JSONObject(raw ?: return null).optString("message").takeIf(String::isNotBlank)
+    }.getOrNull()
+}
+
+class CustomerManagementViewModelFactory(private val api: ApiService) : ViewModelProvider.Factory {
+    @Suppress("UNCHECKED_CAST")
+    override fun <T : ViewModel> create(modelClass: Class<T>): T {
+        if (!modelClass.isAssignableFrom(CustomerManagementViewModel::class.java)) error("ViewModel tidak dikenal")
+        return CustomerManagementViewModel(api) as T
+    }
+}

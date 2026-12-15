@@ -60,7 +60,11 @@ interface ApiService {
     suspend fun getMyPelanggan(): Response<BaseResponse<CustomerProfileDto>>
 
     @GET("pelanggan")
-    suspend fun getPelanggan(): Response<BaseResponse<List<PelangganDto>>>
+    suspend fun getPelanggan(
+        @Query("search") search: String? = null,
+        @Query("page") page: Int = 1,
+        @Query("limit") limit: Int = 100
+    ): Response<BaseResponse<List<PelangganDto>>>
 
     @GET("pelanggan/{id}")
     suspend fun getPelangganById(@Path("id") id: String): Response<BaseResponse<PelangganDto>>

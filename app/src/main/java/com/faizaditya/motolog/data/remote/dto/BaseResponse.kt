@@ -144,7 +144,8 @@ data class CustomerKendaraanDto(
     @SerializedName("model") val model: String,
     @SerializedName("tahun") val tahun: Int?,
     @SerializedName("nomor_polisi") val nomorPolisi: String,
-    @SerializedName("warna") val warna: String?
+    @SerializedName("warna") val warna: String?,
+    @SerializedName("km_terakhir") val kmTerakhir: Int? = null
 )
 
 data class CustomerProfileDto(
@@ -179,7 +180,8 @@ data class PelangganDto(
     @SerializedName("nama_lengkap") val nama: String,
     @SerializedName("no_telepon") val noHp: String,
     @SerializedName("email") val email: String?,
-    @SerializedName("alamat")  val alamat: String
+    @SerializedName("alamat")  val alamat: String,
+    @SerializedName("jumlah_kendaraan") val jumlahKendaraan: Int? = null
 )
 
 // ── Kendaraan ─────────────────────────────────────────────────────────────────

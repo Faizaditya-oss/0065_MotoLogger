@@ -27,6 +27,7 @@ import com.faizaditya.motolog.ui.screens.dashboard.MechanicDashboardScreen
 import com.faizaditya.motolog.ui.screens.dashboard.CustomerDashboardScreen
 import com.faizaditya.motolog.ui.screens.users.UserManagementScreen
 import com.faizaditya.motolog.ui.screens.servis.ServiceManagementScreen
+import com.faizaditya.motolog.ui.screens.pelanggan.CustomerManagementScreen
 import kotlinx.coroutines.launch
 
 /**
@@ -158,7 +159,8 @@ fun AppNavGraph(
                     apiService = apiService,
                     onLogout = logout,
                     onManageUsers = { navController.navigate(Screen.UserList.route) },
-                    onManageServices = { navController.navigate(Screen.AdminServiceManagement.route) }
+                    onManageServices = { navController.navigate(Screen.AdminServiceManagement.route) },
+                    onManageCustomers = { navController.navigate(Screen.PelangganList.route) }
                 )
             } else {
                 // Pemeriksaan ini juga melindungi rute jika dibuka secara langsung.
@@ -193,7 +195,11 @@ fun AppNavGraph(
 
         // ── Pelanggan ─────────────────────────────────────────────────────────
         composable(Screen.PelangganList.route) {
-            // TODO: PelangganListScreen(navController)
+            if ((loginState.role ?: savedRole).equals("admin", ignoreCase = true)) {
+                CustomerManagementScreen(apiService = apiService, onBack = { navController.popBackStack() })
+            } else {
+                AccessRestrictedScreen(role = loginState.role ?: savedRole, onLogout = logout)
+            }
         }
         composable(Screen.PelangganDetail.route) { backStackEntry ->
             val pelangganId = backStackEntry.arguments?.getString("pelangganId")

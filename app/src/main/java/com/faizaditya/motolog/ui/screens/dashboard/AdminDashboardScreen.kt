@@ -9,6 +9,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
 import java.io.IOException
 
 data class AdminDashboardUiState(
@@ -21,14 +22,17 @@ data class AdminDashboardUiState(
 class AdminDashboardViewModel(private val apiService: ApiService) : ViewModel() {
     private val _uiState = MutableStateFlow(AdminDashboardUiState())
     val uiState = _uiState.asStateFlow()
+    private var refreshJob: Job? = null
 
     init {
         refresh()
     }
 
     fun refresh() {
-        viewModelScope.launch {
-            _uiState.value = AdminDashboardUiState(isLoading = true)
+        if (refreshJob?.isActive == true) return
+        refreshJob = viewModelScope.launch {
+            val previous = _uiState.value
+            _uiState.value = previous.copy(isLoading = previous.summary == null, errorMessage = null)
             try {
                 val profileResponse = apiService.getProfile()
                 val profileBody = profileResponse.body()
@@ -36,6 +40,7 @@ class AdminDashboardViewModel(private val apiService: ApiService) : ViewModel() 
                 if (!profileResponse.isSuccessful || profileBody?.success != true || profile == null) {
                     _uiState.value = AdminDashboardUiState(
                         isLoading = false,
+                        summary = previous.summary,
                         errorMessage = profileBody?.message ?: "Tidak dapat memverifikasi peran akun."
                     )
                     return@launch
@@ -43,6 +48,7 @@ class AdminDashboardViewModel(private val apiService: ApiService) : ViewModel() 
                 if (!profile.role.equals("admin", ignoreCase = true)) {
                     _uiState.value = AdminDashboardUiState(
                         isLoading = false,
+                        summary = previous.summary,
                         accessDenied = true
                     )
                     return@launch
@@ -56,6 +62,7 @@ class AdminDashboardViewModel(private val apiService: ApiService) : ViewModel() 
                 } else {
                     _uiState.value = AdminDashboardUiState(
                         isLoading = false,
+                        summary = previous.summary,
                         errorMessage = body?.message ?: "Ringkasan servis belum dapat dimuat."
                     )
                 }
@@ -64,11 +71,13 @@ class AdminDashboardViewModel(private val apiService: ApiService) : ViewModel() 
             } catch (_: IOException) {
                 _uiState.value = AdminDashboardUiState(
                     isLoading = false,
+                    summary = previous.summary,
                     errorMessage = "Tidak dapat terhubung ke server. Periksa koneksi backend."
                 )
             } catch (_: Exception) {
                 _uiState.value = AdminDashboardUiState(
                     isLoading = false,
+                    summary = previous.summary,
                     errorMessage = "Terjadi kesalahan saat memuat ringkasan servis."
                 )
             }

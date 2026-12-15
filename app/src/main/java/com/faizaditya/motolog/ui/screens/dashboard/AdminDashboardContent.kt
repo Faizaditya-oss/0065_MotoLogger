@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -27,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.delay
 import com.faizaditya.motolog.data.remote.ApiService
 import com.faizaditya.motolog.data.remote.dto.ServiceSummaryDto
 import java.math.BigDecimal
@@ -38,19 +40,27 @@ fun AdminDashboardScreen(
     apiService: ApiService,
     onLogout: () -> Unit,
     onManageUsers: () -> Unit,
-    onManageServices: () -> Unit
+    onManageServices: () -> Unit,
+    onManageCustomers: () -> Unit
 ) {
     val dashboardViewModel: AdminDashboardViewModel = viewModel(
         factory = AdminDashboardViewModelFactory(apiService)
     )
     val state by dashboardViewModel.uiState.collectAsState()
+    LaunchedEffect(dashboardViewModel) {
+        while (true) {
+            delay(15_000)
+            dashboardViewModel.refresh()
+        }
+    }
 
     AdminDashboardContent(
         state = state,
         onRefresh = dashboardViewModel::refresh,
         onLogout = onLogout,
         onManageUsers = onManageUsers,
-        onManageServices = onManageServices
+        onManageServices = onManageServices,
+        onManageCustomers = onManageCustomers
     )
 }
 
@@ -61,7 +71,8 @@ private fun AdminDashboardContent(
     onRefresh: () -> Unit,
     onLogout: () -> Unit,
     onManageUsers: () -> Unit,
-    onManageServices: () -> Unit
+    onManageServices: () -> Unit,
+    onManageCustomers: () -> Unit
 ) {
     Scaffold(
         topBar = {
@@ -92,6 +103,7 @@ private fun AdminDashboardContent(
                 Button(onClick = onManageServices, modifier = Modifier.weight(1f)) { Text("Pesanan servis") }
                 Button(onClick = onManageUsers, modifier = Modifier.weight(1f)) { Text("Akun staf") }
             }
+            Button(onClick = onManageCustomers, modifier = Modifier.fillMaxWidth()) { Text("Kelola pelanggan") }
 
             when {
                 state.isLoading -> Row(
@@ -119,7 +131,11 @@ private fun AdminDashboardContent(
                     }
                 }
 
-                state.summary != null -> AdminServiceSummary(state.summary)
+                state.summary != null -> {
+                    state.errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    TextButton(onClick = onRefresh) { Text("Perbarui status sekarang") }
+                    AdminServiceSummary(state.summary)
+                }
             }
         }
     }
