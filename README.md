@@ -221,7 +221,7 @@ Dashboard merupakan fondasi, belum dihitung sebagai penyelesaian CRUDS. Kode awa
 ---
 
 ### 📅 Minggu 2 (Target) - Testing & Documentation
-**Status: ⏳ BELUM MULAI**
+**Status: ⏳ SELESAI**
 
 - [x] Verifikasi integrasi dan responsivitas dashboard
 - [x] Membuat dashboard admin dan mekanik
@@ -231,7 +231,7 @@ Dashboard merupakan fondasi, belum dihitung sebagai penyelesaian CRUDS. Kode awa
 ---
 
 ### 📅 Minggu 3 (Target) - Advanced Features
-**Status: ⏳ BELUM MULAI**
+**Status: ⏳ SELESAI**
 
 - [x] Membuat status dashboard admin dengan mekanik responsive 
 - [x] Membuat dashboard pelanggan sesuai yang di pesan
