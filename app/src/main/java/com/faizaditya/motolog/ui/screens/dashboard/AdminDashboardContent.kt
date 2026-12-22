@@ -23,6 +23,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -31,6 +34,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.delay
 import com.faizaditya.motolog.data.remote.ApiService
 import com.faizaditya.motolog.data.remote.dto.ServiceSummaryDto
+import com.faizaditya.motolog.ui.screens.invoice.LocalInvoicesScreen
 import java.math.BigDecimal
 import java.text.NumberFormat
 import java.util.Locale
@@ -47,6 +51,7 @@ fun AdminDashboardScreen(
         factory = AdminDashboardViewModelFactory(apiService)
     )
     val state by dashboardViewModel.uiState.collectAsState()
+    var showInvoices by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(dashboardViewModel) {
         while (true) {
             delay(15_000)
@@ -54,13 +59,18 @@ fun AdminDashboardScreen(
         }
     }
 
+    if (showInvoices) {
+        LocalInvoicesScreen(onBack = { showInvoices = false }, showAll = true)
+        return
+    }
     AdminDashboardContent(
         state = state,
         onRefresh = dashboardViewModel::refresh,
         onLogout = onLogout,
         onManageUsers = onManageUsers,
         onManageServices = onManageServices,
-        onManageCustomers = onManageCustomers
+        onManageCustomers = onManageCustomers,
+        onOpenInvoices = { showInvoices = true }
     )
 }
 
@@ -72,7 +82,8 @@ private fun AdminDashboardContent(
     onLogout: () -> Unit,
     onManageUsers: () -> Unit,
     onManageServices: () -> Unit,
-    onManageCustomers: () -> Unit
+    onManageCustomers: () -> Unit,
+    onOpenInvoices: () -> Unit
 ) {
     Scaffold(
         topBar = {
@@ -104,6 +115,7 @@ private fun AdminDashboardContent(
                 Button(onClick = onManageUsers, modifier = Modifier.weight(1f)) { Text("Akun staf") }
             }
             Button(onClick = onManageCustomers, modifier = Modifier.fillMaxWidth()) { Text("Kelola pelanggan") }
+            Button(onClick = onOpenInvoices, modifier = Modifier.fillMaxWidth()) { Text("Nota PDF lokal") }
 
             when {
                 state.isLoading -> Row(

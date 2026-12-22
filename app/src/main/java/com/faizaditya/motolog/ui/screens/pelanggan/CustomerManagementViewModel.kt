@@ -1,11 +1,15 @@
 package com.faizaditya.motolog.ui.screens.pelanggan
 
+import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.faizaditya.motolog.data.remote.ApiService
+import com.faizaditya.motolog.data.local.VehiclePhotoStorage
 import com.faizaditya.motolog.data.remote.dto.PelangganDto
 import com.faizaditya.motolog.data.remote.dto.KendaraanDto
+import com.faizaditya.motolog.data.remote.dto.UpdatePelangganStatusRequest
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,6 +23,8 @@ data class CustomerManagementState(
     val selectedCustomer: PelangganDto? = null,
     val vehicles: List<KendaraanDto> = emptyList(),
     val isLoadingVehicles: Boolean = false,
+    val vehiclePhotoPath: String? = null,
+    val isSavingVehiclePhoto: Boolean = false,
     val search: String = "",
     val isLoading: Boolean = true,
     val isSaving: Boolean = false,
@@ -27,7 +33,7 @@ data class CustomerManagementState(
     val notice: String? = null
 )
 
-class CustomerManagementViewModel(private val api: ApiService) : ViewModel() {
+class CustomerManagementViewModel(private val api: ApiService, private val appContext: Context) : ViewModel() {
     private val _state = MutableStateFlow(CustomerManagementState())
     val state: StateFlow<CustomerManagementState> = _state.asStateFlow()
     private var searchJob: Job? = null
@@ -67,12 +73,39 @@ class CustomerManagementViewModel(private val api: ApiService) : ViewModel() {
     }
 
     fun closeVehicles() {
+        discardVehiclePhoto()
         _state.value = _state.value.copy(selectedCustomer = null, vehicles = emptyList(), error = null)
+    }
+
+    fun selectVehiclePhoto(uri: Uri) = viewModelScope.launch {
+        _state.value = _state.value.copy(isSavingVehiclePhoto = true, error = null)
+        val previousPath = _state.value.vehiclePhotoPath
+        val result = runCatching { VehiclePhotoStorage.saveCompressed(appContext, uri) }
+        val savedPath = result.getOrNull()
+        if (savedPath == null) {
+            _state.value = _state.value.copy(
+                isSavingVehiclePhoto = false,
+                error = result.exceptionOrNull()?.message ?: "Foto gagal disimpan ke penyimpanan lokal."
+            )
+            return@launch
+        }
+        if (previousPath != null) VehiclePhotoStorage.delete(appContext, previousPath)
+        _state.value = _state.value.copy(
+            vehiclePhotoPath = savedPath,
+            isSavingVehiclePhoto = false,
+            notice = "Foto berhasil dikompres dan disimpan di penyimpanan lokal."
+        )
+    }
+
+    fun discardVehiclePhoto() {
+        val path = _state.value.vehiclePhotoPath ?: return
+        _state.value = _state.value.copy(vehiclePhotoPath = null, isSavingVehiclePhoto = false)
+        viewModelScope.launch { VehiclePhotoStorage.delete(appContext, path) }
     }
 
     fun createVehicle(vehicle: KendaraanDto, onCreated: () -> Unit = {}) = viewModelScope.launch {
         _state.value = _state.value.copy(isSaving = true, error = null)
-        val response = runCatching { api.createKendaraan(vehicle) }.getOrNull()
+        val response = runCatching { api.createKendaraan(vehicle.copy(foto = _state.value.vehiclePhotoPath)) }.getOrNull()
         if (response == null || !response.isSuccessful || response.body()?.success != true) {
             _state.value = _state.value.copy(
                 isSaving = false,
@@ -81,6 +114,7 @@ class CustomerManagementViewModel(private val api: ApiService) : ViewModel() {
             return@launch
         }
         _state.value = _state.value.copy(isSaving = false, notice = "Kendaraan berhasil ditambahkan untuk ${_state.value.selectedCustomer?.nama.orEmpty()}.")
+        _state.value = _state.value.copy(vehiclePhotoPath = null)
         onCreated()
         _state.value.selectedCustomer?.let { loadVehicles(it) }
         loadCustomers(_state.value.search)
@@ -121,6 +155,27 @@ class CustomerManagementViewModel(private val api: ApiService) : ViewModel() {
         loadCustomers(_state.value.search)
     }
 
+    fun setCustomerActive(customer: PelangganDto, isActive: Boolean) = viewModelScope.launch {
+        _state.value = _state.value.copy(isSaving = true, error = null, notice = null)
+        val response = runCatching {
+            api.updatePelangganStatus(customer.id, UpdatePelangganStatusRequest(isActive))
+        }.getOrNull()
+        if (response == null || !response.isSuccessful || response.body()?.success != true) {
+            _state.value = _state.value.copy(
+                isSaving = false,
+                error = response?.body()?.message ?: responseError(response?.errorBody()?.string())
+                    ?: "Status pelanggan gagal diubah (${response?.code() ?: "koneksi"})."
+            )
+            return@launch
+        }
+        _state.value = _state.value.copy(
+            isSaving = false,
+            notice = if (isActive) "Pelanggan ${customer.nama} berhasil diaktifkan kembali." else
+                "Pelanggan ${customer.nama} dinonaktifkan. Kendaraan dan riwayat servis tetap tersimpan."
+        )
+        loadCustomers(_state.value.search)
+    }
+
     private suspend fun loadCustomers(search: String = _state.value.search) {
         _state.value = _state.value.copy(isLoading = true, error = null)
         val result = runCatching { api.getPelanggan(search = search.takeIf(String::isNotBlank)) }
@@ -154,10 +209,11 @@ class CustomerManagementViewModel(private val api: ApiService) : ViewModel() {
     }.getOrNull()
 }
 
-class CustomerManagementViewModelFactory(private val api: ApiService) : ViewModelProvider.Factory {
+class CustomerManagementViewModelFactory(private val api: ApiService, context: Context) : ViewModelProvider.Factory {
+    private val appContext = context.applicationContext
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (!modelClass.isAssignableFrom(CustomerManagementViewModel::class.java)) error("ViewModel tidak dikenal")
-        return CustomerManagementViewModel(api) as T
+        return CustomerManagementViewModel(api, appContext) as T
     }
 }

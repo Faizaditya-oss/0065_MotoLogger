@@ -37,6 +37,7 @@ import com.faizaditya.motolog.data.remote.ApiService
 import com.faizaditya.motolog.data.remote.dto.MechanicServisDto
 import com.faizaditya.motolog.data.remote.dto.ServiceSummaryDto
 import com.faizaditya.motolog.data.remote.dto.SparepartDto
+import com.faizaditya.motolog.ui.screens.servis.ServicePartsDialog
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -63,6 +64,7 @@ fun MechanicDashboardScreen(
         onManageParts = dashboardViewModel::manageParts,
         onAddPart = dashboardViewModel::addPart,
         onChangePartQuantity = dashboardViewModel::changePartQuantity,
+        onChangePartPrice = dashboardViewModel::changePartPrice,
         onSaveParts = dashboardViewModel::saveParts,
         onClosePartsEditor = dashboardViewModel::closePartsEditor,
         onLogout = onLogout
@@ -78,6 +80,7 @@ private fun MechanicDashboardContent(
     onManageParts: (String) -> Unit,
     onAddPart: (String) -> Unit,
     onChangePartQuantity: (String, Int) -> Unit,
+    onChangePartPrice: (String, String) -> Unit,
     onSaveParts: () -> Unit,
     onClosePartsEditor: () -> Unit,
     onLogout: () -> Unit
@@ -171,10 +174,16 @@ private fun MechanicDashboardContent(
     }
 
     if (state.partsServiceId != null) {
-        MechanicPartsDialog(
-            state = state,
+        ServicePartsDialog(
+            parts = state.availableParts,
+            selections = state.selectedParts,
+            laborCost = state.currentLaborCost,
+            loading = state.isLoadingParts,
+            saving = state.isSavingParts,
+            error = state.errorMessage,
             onAdd = onAddPart,
-            onChangeQuantity = onChangePartQuantity,
+            onQuantity = onChangePartQuantity,
+            onPrice = onChangePartPrice,
             onSave = onSaveParts,
             onDismiss = onClosePartsEditor
         )
@@ -271,83 +280,6 @@ private fun MechanicServiceCard(
             }
         }
     }
-}
-
-@Composable
-private fun MechanicPartsDialog(
-    state: MechanicDashboardUiState,
-    onAdd: (String) -> Unit,
-    onChangeQuantity: (String, Int) -> Unit,
-    onSave: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    val partsById = state.availableParts.associateBy { it.id }
-    val totalParts = state.selectedParts.fold(java.math.BigDecimal.ZERO) { runningTotal, selection ->
-        val price = selection.unitPrice ?: partsById[selection.sparepartId]?.hargaJual ?: java.math.BigDecimal.ZERO
-        runningTotal.add(price.multiply(java.math.BigDecimal(selection.quantity)))
-    }
-    val totalServiceCost = (state.currentLaborCost ?: java.math.BigDecimal.ZERO).add(totalParts)
-
-    AlertDialog(
-        onDismissRequest = { if (!state.isSavingParts) onDismiss() },
-        title = { Text("Sparepart yang digunakan") },
-        text = {
-            Column(
-                modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (state.isLoadingParts) {
-                    CircularProgressIndicator()
-                } else {
-                    Text("Item terpilih", style = MaterialTheme.typography.titleSmall)
-                    if (state.selectedParts.isEmpty()) Text("Belum ada sparepart yang dicatat.")
-                    state.selectedParts.forEach { selection ->
-                        val part = partsById[selection.sparepartId]
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(part?.nama ?: "Sparepart tidak tersedia")
-                                val unitPrice = selection.unitPrice ?: part?.hargaJual
-                                Text("${formatRupiah(unitPrice)} × ${selection.quantity}", style = MaterialTheme.typography.bodySmall)
-                            }
-                            TextButton(onClick = { onChangeQuantity(selection.sparepartId, -1) }) { Text("−") }
-                            Text(selection.quantity.toString())
-                            TextButton(onClick = { onChangeQuantity(selection.sparepartId, 1) }) { Text("+") }
-                        }
-                    }
-                    Text("Biaya jasa: ${formatRupiah(state.currentLaborCost)}")
-                    Text("Subtotal sparepart: ${formatRupiah(totalParts)}")
-                    Text("Perkiraan total servis: ${formatRupiah(totalServiceCost)}", style = MaterialTheme.typography.titleSmall)
-                    Text("Pilih atau tambah jumlah sparepart", style = MaterialTheme.typography.titleSmall)
-                    state.availableParts.forEach { part ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Text("${part.nama} (${part.kode})")
-                                Text("Stok ${part.stok} • ${formatRupiah(part.hargaJual)}", style = MaterialTheme.typography.bodySmall)
-                            }
-                            TextButton(enabled = part.stok > 0, onClick = { onAdd(part.id) }) { Text("Tambah") }
-                        }
-                    }
-                }
-                state.errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            }
-        },
-        confirmButton = {
-            TextButton(enabled = !state.isLoadingParts && !state.isSavingParts, onClick = onSave) {
-                Text(if (state.isSavingParts) "Menyimpan…" else "Simpan pemakaian")
-            }
-        },
-        dismissButton = {
-            TextButton(enabled = !state.isSavingParts, onClick = onDismiss) { Text("Batal") }
-        }
-    )
 }
 
 private fun formatRupiah(amount: java.math.BigDecimal?): String =

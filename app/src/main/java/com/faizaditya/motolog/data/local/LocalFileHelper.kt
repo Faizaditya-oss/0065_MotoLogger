@@ -11,7 +11,6 @@ import java.io.FileOutputStream
  * 1. Menyimpan & membaca foto kendaraan ke Context.filesDir/vehicle_photos/
  * 2. Menyimpan & membaca PDF nota servis ke Context.filesDir/invoices/
  *
- * Implementasi penuh akan dikerjakan bersama layar Kendaraan & Invoice.
  */
 object LocalFileHelper {
 
@@ -77,9 +76,10 @@ object LocalFileHelper {
      * Simpan byte array PDF nota ke penyimpanan internal.
      * @return path absolut file PDF, atau null jika gagal.
      */
-    fun saveInvoicePdf(context: Context, pdfBytes: ByteArray, fileName: String): String? {
+    fun saveInvoicePdf(context: Context, pdfBytes: ByteArray, fileName: String, customerId: String): String? {
         return try {
-            val dir = File(context.filesDir, INVOICES_DIR).also { it.mkdirs() }
+            require(customerId.matches(Regex("[A-Za-z0-9_-]+")))
+            val dir = File(File(context.filesDir, INVOICES_DIR), customerId).also { it.mkdirs() }
             val file = File(dir, fileName)
             file.writeBytes(pdfBytes)
             file.absolutePath
@@ -102,6 +102,17 @@ object LocalFileHelper {
      */
     fun getAllInvoices(context: Context): List<File> {
         val dir = File(context.filesDir, INVOICES_DIR)
-        return if (dir.exists()) dir.listFiles()?.toList() ?: emptyList() else emptyList()
+        return if (dir.exists()) dir.walkTopDown()
+            .filter { it.isFile && it.extension.equals("pdf", ignoreCase = true) }
+            .sortedByDescending { it.lastModified() }.toList() else emptyList()
+    }
+
+    fun getCustomerInvoices(context: Context, customerId: String, legacyServiceIds: Set<String>): List<File> {
+        if (!customerId.matches(Regex("[A-Za-z0-9_-]+"))) return emptyList()
+        val root = File(context.filesDir, INVOICES_DIR)
+        return getAllInvoices(context).filter { file ->
+            file.parentFile?.name == customerId ||
+                (file.parentFile == root && legacyServiceIds.any { id -> file.name.endsWith("_" + id + ".pdf") })
+        }
     }
 }

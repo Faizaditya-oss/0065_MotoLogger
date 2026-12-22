@@ -23,6 +23,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -32,6 +36,10 @@ import kotlinx.coroutines.delay
 import com.faizaditya.motolog.data.remote.ApiService
 import com.faizaditya.motolog.data.remote.dto.CustomerKendaraanDto
 import com.faizaditya.motolog.data.remote.dto.CustomerServisDto
+import com.faizaditya.motolog.ui.screens.pelanggan.VehiclePhotoPreview
+import com.faizaditya.motolog.data.local.toInvoiceData
+import com.faizaditya.motolog.ui.screens.invoice.InvoiceExportButton
+import com.faizaditya.motolog.ui.screens.invoice.LocalInvoicesScreen
 
 @Composable
 fun CustomerDashboardScreen(
@@ -42,6 +50,7 @@ fun CustomerDashboardScreen(
         factory = CustomerDashboardViewModelFactory(apiService)
     )
     val state by dashboardViewModel.uiState.collectAsState()
+    var showInvoices by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(dashboardViewModel) {
         while (true) {
             delay(15_000)
@@ -49,9 +58,19 @@ fun CustomerDashboardScreen(
         }
     }
 
+    if (showInvoices) {
+        LocalInvoicesScreen(
+            onBack = { showInvoices = false },
+            customerId = state.profile?.id,
+            legacyServiceIds = state.serviceHistory.map { it.id }.toSet()
+        )
+        return
+    }
     CustomerDashboardContent(
+        api = apiService,
         state = state,
         onRefresh = { dashboardViewModel.refresh() },
+        onOpenInvoices = { showInvoices = true },
         onLogout = onLogout
     )
 }
@@ -59,8 +78,10 @@ fun CustomerDashboardScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CustomerDashboardContent(
+    api: ApiService,
     state: CustomerDashboardUiState,
     onRefresh: () -> Unit,
+    onOpenInvoices: () -> Unit,
     onLogout: () -> Unit
 ) {
     Scaffold(
@@ -89,6 +110,9 @@ private fun CustomerDashboardContent(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+            Button(onClick = onOpenInvoices, enabled = state.profile != null, modifier = Modifier.fillMaxWidth()) {
+                Text("Nota PDF lokal")
             }
 
             when {
@@ -124,7 +148,7 @@ private fun CustomerDashboardContent(
                         }
                     )
                     CustomerVehicleSection(state.vehicles)
-                    CustomerServiceHistory(state.serviceHistory)
+                    CustomerServiceHistory(state.serviceHistory, state.profile?.id, state.profile?.nama, api)
                 }
             }
         }
@@ -168,6 +192,7 @@ private fun CustomerVehicleSection(vehicles: List<CustomerKendaraanDto>) {
 private fun CustomerVehicleCard(vehicle: CustomerKendaraanDto) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            VehiclePhotoPreview(vehicle.foto, "Foto kendaraan ${vehicle.nomorPolisi}")
             Text(vehicle.nomorPolisi, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text(
                 listOfNotNull(vehicle.merk, vehicle.model, vehicle.tahun?.toString()).joinToString(" • "),
@@ -184,19 +209,19 @@ private fun CustomerVehicleCard(vehicle: CustomerKendaraanDto) {
 }
 
 @Composable
-private fun CustomerServiceHistory(services: List<CustomerServisDto>) {
+private fun CustomerServiceHistory(services: List<CustomerServisDto>, customerId: String?, customerName: String?, api: ApiService) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Riwayat dan status servis", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
         if (services.isEmpty()) {
             EmptyCustomerCard("Belum ada riwayat servis untuk kendaraan Anda.")
         } else {
-            services.forEach { service -> CustomerServiceCard(service) }
+            services.forEach { service -> key(service.id) { CustomerServiceCard(service, customerId, customerName, api) } }
         }
     }
 }
 
 @Composable
-private fun CustomerServiceCard(service: CustomerServisDto) {
+private fun CustomerServiceCard(service: CustomerServisDto, customerId: String?, customerName: String?, api: ApiService) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Row(
@@ -218,6 +243,14 @@ private fun CustomerServiceCard(service: CustomerServisDto) {
             Text("Keluhan: ${service.keluhan}", style = MaterialTheme.typography.bodyMedium)
             Text("Tanggal masuk: ${service.tanggalMasuk.take(10)}", style = MaterialTheme.typography.bodySmall)
             service.tanggalSelesai?.take(10)?.let { Text("Selesai: $it", style = MaterialTheme.typography.bodySmall) }
+            InvoiceExportButton {
+                val response = api.getMyServis()
+                val body = response.body()
+                if (!response.isSuccessful || body?.success != true) error(body?.message ?: "Riwayat servis gagal dimuat.")
+                val latest = body.data.orEmpty().firstOrNull { it.id == service.id }
+                    ?: error("Servis tidak ditemukan pada riwayat terbaru.")
+                latest.toInvoiceData(requireNotNull(customerId) { "Profil pelanggan belum tersedia." }, customerName)
+            }
             Spacer(Modifier.height(2.dp))
         }
     }

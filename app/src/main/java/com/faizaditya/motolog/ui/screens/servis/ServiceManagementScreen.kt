@@ -40,6 +40,8 @@ import com.faizaditya.motolog.data.remote.ApiService
 import com.faizaditya.motolog.data.remote.dto.KendaraanDto
 import com.faizaditya.motolog.data.remote.dto.MechanicDto
 import com.faizaditya.motolog.data.remote.dto.ServisDto
+import com.faizaditya.motolog.data.local.toInvoiceData
+import com.faizaditya.motolog.ui.screens.invoice.InvoiceExportButton
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
@@ -70,6 +72,7 @@ fun ServiceManagementScreen(api: ApiService, onBack: () -> Unit) {
     var deleteTarget by remember { mutableStateOf<ServisDto?>(null) }
 
     ServiceManagementContent(
+        api = api,
         state = state,
         onBack = onBack,
         onSearch = vm::onSearchChanged,
@@ -77,8 +80,26 @@ fun ServiceManagementScreen(api: ApiService, onBack: () -> Unit) {
         onCreate = { editor = null; creating = true },
         onEdit = { editor = it; creating = false },
         onStatus = { statusTarget = it },
+        onParts = { vm.openParts(it) },
         onDelete = { deleteTarget = it }
     )
+
+    if (state.partsServiceId != null) {
+        ServicePartsDialog(
+            parts = state.availableParts,
+            selections = state.selectedParts,
+            laborCost = state.partsLaborCost,
+            loading = state.partsLoading,
+            saving = state.partsSaving,
+            canSave = state.partsLoaded,
+            error = state.partsError,
+            onAdd = vm::addPart,
+            onQuantity = vm::changePartQuantity,
+            onPrice = vm::changePartPrice,
+            onSave = { vm.saveParts() },
+            onDismiss = vm::closeParts
+        )
+    }
 
     if (creating || editor != null) {
         ServiceEditorDialog(
@@ -122,6 +143,7 @@ fun ServiceManagementScreen(api: ApiService, onBack: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ServiceManagementContent(
+    api: ApiService,
     state: ServiceManagementState,
     onBack: () -> Unit,
     onSearch: (String) -> Unit,
@@ -129,6 +151,7 @@ private fun ServiceManagementContent(
     onCreate: () -> Unit,
     onEdit: (ServisDto) -> Unit,
     onStatus: (ServisDto) -> Unit,
+    onParts: (ServisDto) -> Unit,
     onDelete: (ServisDto) -> Unit
 ) {
     Scaffold(topBar = { TopAppBar(title = { Text("Pesanan Servis") }, navigationIcon = { TextButton(onClick = onBack) { Text("Kembali") } }) }) { padding ->
@@ -174,6 +197,15 @@ private fun ServiceManagementContent(
                                     if (service.status == "menunggu" || service.status == "batal") {
                                         TextButton(onClick = { onDelete(service) }) { Text("Hapus", color = MaterialTheme.colorScheme.error) }
                                     }
+                                }
+                                TextButton(onClick = { onParts(service) }) { Text("Kelola sparepart") }
+                                InvoiceExportButton {
+                                    val response = api.getServisById(service.id)
+                                    val body = response.body()
+                                    if (!response.isSuccessful || body?.success != true || body.data == null) {
+                                        error(body?.message ?: "Detail servis gagal dimuat.")
+                                    }
+                                    body.data.toInvoiceData()
                                 }
                             }
                         }

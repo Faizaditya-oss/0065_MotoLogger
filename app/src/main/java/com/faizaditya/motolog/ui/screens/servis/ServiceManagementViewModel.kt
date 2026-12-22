@@ -8,6 +8,9 @@ import com.faizaditya.motolog.data.remote.dto.KendaraanDto
 import com.faizaditya.motolog.data.remote.dto.MechanicDto
 import com.faizaditya.motolog.data.remote.dto.ServisDto
 import com.faizaditya.motolog.data.remote.dto.UpdateStatusRequest
+import com.faizaditya.motolog.data.remote.dto.DetailServisInputDto
+import com.faizaditya.motolog.data.remote.dto.SparepartDto
+import com.faizaditya.motolog.data.remote.dto.UpdateDetailServisRequest
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,6 +22,14 @@ data class ServiceManagementState(
     val services: List<ServisDto> = emptyList(),
     val vehicles: List<KendaraanDto> = emptyList(),
     val mechanics: List<MechanicDto> = emptyList(),
+    val partsServiceId: String? = null,
+    val availableParts: List<SparepartDto> = emptyList(),
+    val selectedParts: List<ServicePartSelection> = emptyList(),
+    val partsLaborCost: java.math.BigDecimal? = null,
+    val partsLoading: Boolean = false,
+    val partsLoaded: Boolean = false,
+    val partsSaving: Boolean = false,
+    val partsError: String? = null,
     val search: String = "",
     val loading: Boolean = true,
     val saving: Boolean = false,
@@ -57,6 +68,68 @@ class ServiceManagementViewModel(private val api: ApiService) : ViewModel() {
 
     fun refresh(silent: Boolean = false) = viewModelScope.launch {
         if (silent) loadServices(_state.value.search, showLoading = false) else loadAll()
+    }
+
+    fun openParts(service: ServisDto) = viewModelScope.launch {
+        _state.value = _state.value.copy(partsServiceId = service.id, partsLoading = true, partsLoaded = false, partsError = null)
+        val result = runCatching { api.getServisById(service.id) to api.getSparepart() }.getOrNull()
+        if (_state.value.partsServiceId != service.id) return@launch
+        val detail = result?.first?.body()
+        val parts = result?.second?.body()
+        if (result == null || !result.first.isSuccessful || !result.second.isSuccessful ||
+            detail?.success != true || detail.data == null || parts?.success != true) {
+            _state.value = _state.value.copy(partsLoading = false, partsError = "Detail servis atau daftar sparepart gagal dimuat.")
+            return@launch
+        }
+        _state.value = _state.value.copy(
+            partsLoading = false, partsLoaded = true, availableParts = parts.data.orEmpty(),
+            selectedParts = detail.data.detailServis.orEmpty().map {
+                ServicePartSelection(it.sparepartId, it.jumlah, it.hargaSatuan.asPriceText())
+            },
+            partsLaborCost = detail.data.biayaJasa
+        )
+    }
+
+    fun addPart(id: String) {
+        val state = _state.value
+        val existing = state.selectedParts.firstOrNull { it.sparepartId == id }
+        val updated = if (existing != null) state.selectedParts.map {
+            if (it.sparepartId == id) it.copy(quantity = it.quantity + 1) else it
+        } else state.selectedParts + ServicePartSelection(id, 1, state.availableParts.firstOrNull { it.id == id }?.hargaJual.asPriceText())
+        _state.value = state.copy(selectedParts = updated, partsError = null)
+    }
+
+    fun changePartQuantity(id: String, delta: Int) {
+        _state.value = _state.value.copy(selectedParts = _state.value.selectedParts.mapNotNull {
+            if (it.sparepartId != id) it else it.copy(quantity = it.quantity + delta).takeIf { item -> item.quantity > 0 }
+        })
+    }
+
+    fun changePartPrice(id: String, price: String) {
+        _state.value = _state.value.copy(selectedParts = _state.value.selectedParts.map {
+            if (it.sparepartId == id) it.copy(priceText = price) else it
+        })
+    }
+
+    fun closeParts() {
+        if (!_state.value.partsSaving) _state.value = _state.value.copy(partsServiceId = null, partsLoaded = false, selectedParts = emptyList(), partsError = null)
+    }
+
+    fun saveParts() = viewModelScope.launch {
+        val state = _state.value
+        val id = state.partsServiceId ?: return@launch
+        if (!state.partsLoaded || state.partsSaving || state.selectedParts.any { !it.validPrice }) return@launch
+        _state.value = state.copy(partsSaving = true, partsError = null)
+        val request = UpdateDetailServisRequest(state.selectedParts.map {
+            DetailServisInputDto(it.sparepartId, it.quantity, it.unitPrice)
+        })
+        val response = runCatching { api.updateServisParts(id, request) }.getOrNull()
+        if (response == null || !response.isSuccessful || response.body()?.success != true) {
+            _state.value = _state.value.copy(partsSaving = false, partsError = response?.body()?.message ?: "Sparepart gagal disimpan. Periksa koneksi atau stok.")
+            return@launch
+        }
+        _state.value = _state.value.copy(partsSaving = false, partsServiceId = null, selectedParts = emptyList(), notice = "Sparepart tersimpan. Total servis diperbarui.")
+        loadServices(_state.value.search, showLoading = false)
     }
 
     fun save(service: ServisDto, isCreate: Boolean) = viewModelScope.launch {

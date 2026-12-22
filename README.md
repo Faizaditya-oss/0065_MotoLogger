@@ -157,21 +157,24 @@ com.faizaditya.motolog/
 
 > `10.0.2.2` adalah alias emulator Android untuk `localhost` host machine.
 
-Backend Express berada di `D:\StrukturBackend_MotoLogger\0065_API_MotoLog` dan memakai konfigurasi PostgreSQL dari `.env` backend. API menggunakan prefix `/api`; kontrak login, registrasi, dan refresh sudah diselaraskan dengan klien Android. Migrasi `database/migrations/001_customer_registration.sql` diperlukan untuk database yang belum memiliki skema akun pelanggan; registrasi pada database proyek ini sudah berhasil. Untuk instalasi database baru, terapkan migrasi sebagai pemilik tabel PostgreSQL dengan `npm run db:migrate`; jangan jalankan `database/schema.sql` pada database berisi data karena file tersebut memiliki perintah `DROP TABLE`.
+Backend Express berada di `D:\StrukturBackend_MotoLogger\0065_API_MotoLog` dan memakai konfigurasi PostgreSQL dari `.env` backend. API menggunakan prefix `/api`; kontrak login, registrasi, dan refresh sudah diselaraskan dengan klien Android. Migrasi `001_customer_registration.sql` menyiapkan relasi akun pelanggan. Migrasi `002_customer_deactivation.sql` menambahkan dukungan aktif/nonaktif untuk REQ-9 dan harus dijalankan dengan akun pemilik tabel `pelanggan` atau administrator database melalui `npm run db:migrate:customer-deactivation`. Jangan jalankan `database/schema.sql` pada database berisi data karena file tersebut memiliki perintah `DROP TABLE`.
 
 ---
 
 ## Checklist Status Fitur
 
-| # | Fitur | Status |
-|---|-------|--------|
-| 1 | 🔐 Autentikasi & Dashboard per Peran | 🟡 Implementasi selesai; build dan pemeriksaan UI akhir di Android Studio masih perlu dilakukan |
-| 2 | 👥 CRUDS Pelanggan | ⬜ Belum |
-| 3 | 🏍️ CRUDS Kendaraan & Foto Lokal | ⬜ Belum |
-| 4 | 🔧 CRUDS Servis & DetailServis | 🟡 Proses — Admin membuat/mengoreksi work order; Mekanik mencatat sparepart pada tugasnya; backend menghitung total biaya dan stok dalam transaksi; build Android Studio masih perlu dilakukan |
-| 5 | 🔩 CRUDS Sparepart | ⬜ Belum |
-| 6 | 👨‍🔧 CRUDS User / Mekanik | 🟡 Proses — layar Admin untuk daftar, pencarian, tambah, ubah, dan nonaktifkan akun staf sudah dibuat; verifikasi Android Studio masih perlu dilakukan |
-| 7 | 📄 Rekomendasi Servis Berkala & Nota PDF Lokal | ⬜ Belum |
+Pembaruan: **15 Desember 2026**. Status membedakan kode yang sudah tersedia dari fitur yang sudah diuji langsung di emulator.
+
+| # | Fitur / SRS | Status implementasi | Pekerjaan tersisa |
+|---|---|---|---|
+| 1 | 🔐 Autentikasi & Dashboard per Peran (REQ-1–5) | 🟡 Login/register dan dashboard terpisah sudah berjalan; pengguna pernah menguji login/register dan akses dashboard berdasarkan role. | Uji regresi token kedaluwarsa/refresh, pengalihan sesi tidak valid, dan seluruh batas akses API/UI. |
+| 2 | 👥 CRUDS Pelanggan (REQ-6–10) | 🟡 Admin dapat melihat, mencari, menambah walk-in, mengubah kontak, menonaktifkan/mengaktifkan kembali, dan menghapus permanen bila aman; data kendaraan/servis dipertahankan saat nonaktif. | Jalankan migrasi `002_customer_deactivation.sql`, restart backend, lalu uji REQ-9 dan CRUDS/pencarian pada emulator/API. Penghapusan permanen ditolak jika masih ada servis aktif atau kendaraan terkait. |
+| 3 | 🏍️ CRUDS Kendaraan & Foto Lokal (REQ-11–16) | 🟡 Admin dapat menambahkan kendaraan; foto dapat dipilih dari galeri, dikompres, disimpan di `Context.filesDir`, dan dibaca pada kartu kendaraan Admin serta Pelanggan. API mengirim metadata path relatif foto. | Verifikasi runtime pada perangkat/emulator; lanjutkan koreksi, hapus, pencarian kendaraan, dan uji pelanggan hanya melihat kendaraan akunnya sendiri. File foto berada pada penyimpanan privat instalasi perangkat dan tidak tersinkron sebagai berkas ke perangkat lain. |
+| 4 | 🔧 Work Order, Status & DetailServis (REQ-17–22) | 🟡 Admin dan Mekanik dapat mengubah status dan mengelola item sparepart beserta jumlah serta harga satuan transaksi. Backend menghitung ulang total dan menyesuaikan stok. Mekanik mencatat sparepart pada tugas yang sedang dikerjakan. | Verifikasi runtime status lintas peran, koreksi item dan harga, stok/total biaya, hapus, pencarian, serta filter status Admin. |
+| 5 | 🔩 CRUDS Sparepart (REQ-23–27) | 🟡 Endpoint backend dan pemakaian sparepart di layar Mekanik tersedia; layar CRUDS inventaris Admin belum dibuat. | Buat layar Admin untuk daftar/indikator stok menipis, tambah, ubah harga/stok, nonaktif/hapus, dan pencarian; uji validasi stok dan relasi servis. |
+| 6 | 👨‍🔧 CRUDS User / Mekanik (REQ-28–32) | 🟡 Layar Admin untuk daftar, pencarian, tambah, ubah, dan nonaktifkan akun staf sudah dibuat. | Uji tiap operasi, pilihan role Admin/Mekanik, penolakan akses role lain, serta perlindungan akun Admin aktif. |
+| 7 | 📄 Rekomendasi Servis & Nota PDF Lokal (REQ-33–35) | 🟡 REQ-34 dan REQ-35 tersedia. Nota disimpan di `Context.filesDir/invoices`, dikelompokkan menurut pelanggan, dan dapat dibaca melalui menu Nota PDF lokal. | Verifikasi ekspor dan pembacaan pada perangkat; buat pengingat +2.000 km/+60 hari. |
+| 8 | ✅ Verifikasi akhir SRS & dokumentasi | ⬜ Belum selesai. | Uji integrasi semua role di emulator dan API, uji skenario gagal/relasi, periksa tampilan/performa, dokumentasikan langkah menjalankan dan hasil uji. |
 
 ---
 
@@ -216,7 +219,7 @@ Pengerjaan diselesaikan per peran: tuntaskan seluruh fitur peran aktif sebelum b
 3. **Pelanggan — pemantauan mandiri:** hanya data milik akun aktif (UC-11–12), rekomendasi berkala (UC-13), serta ekspor dan pembacaan nota lokal (UC-14); fitur data server bersifat read-only.
 4. **Verifikasi lintas peran:** uji penolakan akses di API dan navigasi/UI untuk setiap modul sebelum menandai tahap selesai.
 
-Dashboard merupakan fondasi, belum dihitung sebagai penyelesaian CRUDS. Kode awal CRUDS akun staf dan layar Admin untuk daftar/pembuatan/koreksi/status pesanan servis sudah ditulis; penyelesaian bertahap dan verifikasi modul Admin tetap menjadi fokus sebelum beralih ke Mekanik.
+Dashboard merupakan fondasi, bukan penyelesaian CRUDS. Status berikutnya adalah menuntaskan modul Admin sesuai urutan di atas—terutama Kendaraan, Inventaris Sparepart, dan Work Order beserta verifikasi—lalu menyelesaikan alur Mekanik dan Pelanggan serta pengujian lintas role.
 
 ---
 

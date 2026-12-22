@@ -10,6 +10,8 @@ import com.faizaditya.motolog.data.remote.dto.ServiceSummaryDto
 import com.faizaditya.motolog.data.remote.dto.SparepartDto
 import com.faizaditya.motolog.data.remote.dto.UpdateDetailServisRequest
 import com.faizaditya.motolog.data.remote.dto.UpdateStatusRequest
+import com.faizaditya.motolog.ui.screens.servis.ServicePartSelection
+import com.faizaditya.motolog.ui.screens.servis.asPriceText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,7 +27,7 @@ data class MechanicDashboardUiState(
     val orders: List<MechanicServisDto> = emptyList(),
     val availableParts: List<SparepartDto> = emptyList(),
     val partsServiceId: String? = null,
-    val selectedParts: List<MechanicPartSelection> = emptyList(),
+    val selectedParts: List<ServicePartSelection> = emptyList(),
     val currentLaborCost: BigDecimal? = null,
     val isLoadingParts: Boolean = false,
     val isSavingParts: Boolean = false,
@@ -33,12 +35,6 @@ data class MechanicDashboardUiState(
     val errorMessage: String? = null,
     val actionMessage: String? = null,
     val accessDenied: Boolean = false
-)
-
-data class MechanicPartSelection(
-    val sparepartId: String,
-    val quantity: Int,
-    val unitPrice: BigDecimal? = null
 )
 
 class MechanicDashboardViewModel(private val apiService: ApiService) : ViewModel() {
@@ -113,7 +109,7 @@ class MechanicDashboardViewModel(private val apiService: ApiService) : ViewModel
                 }
 
                 val selections = serviceBody.data.detailServis.orEmpty().map {
-                    MechanicPartSelection(it.sparepartId, it.jumlah, it.hargaSatuan)
+                    ServicePartSelection(it.sparepartId, it.jumlah, it.hargaSatuan.asPriceText())
                 }
                 _uiState.update {
                     it.copy(
@@ -137,9 +133,18 @@ class MechanicDashboardViewModel(private val apiService: ApiService) : ViewModel
     fun addPart(sparepartId: String) {
         _uiState.update { state ->
             val exists = state.selectedParts.any { it.sparepartId == sparepartId }
-            val updated = if (!exists) state.selectedParts + MechanicPartSelection(sparepartId, 1)
+            val price = state.availableParts.firstOrNull { it.id == sparepartId }?.hargaJual.asPriceText()
+            val updated = if (!exists) state.selectedParts + ServicePartSelection(sparepartId, 1, price)
             else state.selectedParts.map { if (it.sparepartId == sparepartId) it.copy(quantity = it.quantity + 1) else it }
             state.copy(selectedParts = updated)
+        }
+    }
+
+    fun changePartPrice(sparepartId: String, price: String) {
+        _uiState.update { state ->
+            state.copy(selectedParts = state.selectedParts.map {
+                if (it.sparepartId == sparepartId) it.copy(priceText = price) else it
+            })
         }
     }
 
@@ -164,7 +169,7 @@ class MechanicDashboardViewModel(private val apiService: ApiService) : ViewModel
             _uiState.update { it.copy(isSavingParts = true, errorMessage = null, actionMessage = null) }
             try {
                 val request = UpdateDetailServisRequest(
-                    detailServis = _uiState.value.selectedParts.map { DetailServisInputDto(it.sparepartId, it.quantity) }
+                    detailServis = _uiState.value.selectedParts.map { DetailServisInputDto(it.sparepartId, it.quantity, it.unitPrice) }
                 )
                 val response = apiService.updateServisParts(serviceId, request)
                 val body = response.body()
@@ -218,7 +223,7 @@ class MechanicDashboardViewModel(private val apiService: ApiService) : ViewModel
                 return
             }
 
-            val statsResponse = apiService.getServisStats()
+            val statsResponse = apiService.getCurrentMechanicStats()
             val statsBody = statsResponse.body()
             val summary = statsBody?.data?.ringkasan
             if (!statsResponse.isSuccessful || statsBody?.success != true || summary == null) {

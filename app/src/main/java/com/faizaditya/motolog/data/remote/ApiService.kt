@@ -75,6 +75,12 @@ interface ApiService {
     @PUT("pelanggan/{id}")
     suspend fun updatePelanggan(@Path("id") id: String, @Body pelanggan: PelangganDto): Response<BaseResponse<PelangganDto>>
 
+    @PATCH("pelanggan/{id}/status")
+    suspend fun updatePelangganStatus(
+        @Path("id") id: String,
+        @Body request: UpdatePelangganStatusRequest
+    ): Response<BaseResponse<PelangganDto>>
+
     @DELETE("pelanggan/{id}")
     suspend fun deletePelanggan(@Path("id") id: String): Response<BaseResponse<Unit>>
 
@@ -151,6 +157,9 @@ interface ApiService {
         @Query("page") page: Int = 1,
         @Query("limit") limit: Int = 50
     ): Response<BaseResponse<List<MechanicServisDto>>>
+
+    @GET("servis/mekanik/ringkasan")
+    suspend fun getCurrentMechanicStats(): Response<BaseResponse<ServiceStatsDto>>
 
     @GET("servis/stats")
     suspend fun getServisStats(): Response<BaseResponse<ServiceStatsDto>>

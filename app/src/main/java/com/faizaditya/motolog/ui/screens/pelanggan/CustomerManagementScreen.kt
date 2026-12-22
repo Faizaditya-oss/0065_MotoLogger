@@ -1,5 +1,7 @@
 package com.faizaditya.motolog.ui.screens.pelanggan
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -40,12 +43,19 @@ import com.faizaditya.motolog.data.remote.dto.PelangganDto
 
 @Composable
 fun CustomerManagementScreen(apiService: ApiService, onBack: () -> Unit) {
-    val vm: CustomerManagementViewModel = viewModel(factory = CustomerManagementViewModelFactory(apiService))
+    val context = LocalContext.current.applicationContext
+    val vm: CustomerManagementViewModel = viewModel(
+        factory = remember(apiService, context) { CustomerManagementViewModelFactory(apiService, context) }
+    )
     val state by vm.state.collectAsState()
     var editing by remember { mutableStateOf<PelangganDto?>(null) }
     var adding by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<PelangganDto?>(null) }
+    var statusTarget by remember { mutableStateOf<PelangganDto?>(null) }
     var addingVehicle by remember { mutableStateOf(false) }
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        uri?.let(vm::selectVehiclePhoto)
+    }
 
     CustomerManagementContent(
         state = state,
@@ -55,6 +65,7 @@ fun CustomerManagementScreen(apiService: ApiService, onBack: () -> Unit) {
         onAdd = { adding = true },
         onEdit = { editing = it },
         onDelete = { deleting = it },
+        onToggleStatus = { statusTarget = it },
         onVehicles = vm::openVehicles,
         onDismissMessage = vm::clearMessages
     )
@@ -81,6 +92,26 @@ fun CustomerManagementScreen(apiService: ApiService, onBack: () -> Unit) {
             dismissButton = { TextButton(onClick = { deleting = null }) { Text("Batal") } }
         )
     }
+    statusTarget?.let { customer ->
+        val activating = !customer.isActive
+        AlertDialog(
+            onDismissRequest = { if (!state.isSaving) statusTarget = null },
+            title = { Text(if (activating) "Aktifkan pelanggan?" else "Nonaktifkan pelanggan?") },
+            text = {
+                Text(
+                    if (activating) "Akun data pelanggan ${customer.nama} akan diaktifkan kembali. Kendaraan dan riwayat servisnya tetap tersedia."
+                    else "Pelanggan ${customer.nama} tidak dapat membuka profil, kendaraan, atau riwayat servisnya selama dinonaktifkan. Data kendaraan dan riwayat servis tidak dihapus."
+                )
+            },
+            confirmButton = {
+                TextButton(enabled = !state.isSaving, onClick = {
+                    vm.setCustomerActive(customer, activating)
+                    statusTarget = null
+                }) { Text(if (activating) "Aktifkan" else "Nonaktifkan") }
+            },
+            dismissButton = { TextButton(enabled = !state.isSaving, onClick = { statusTarget = null }) { Text("Batal") } }
+        )
+    }
     state.selectedCustomer?.let { customer ->
         CustomerVehiclesDialog(
             customer = customer,
@@ -95,8 +126,11 @@ fun CustomerManagementScreen(apiService: ApiService, onBack: () -> Unit) {
             VehicleFormDialog(
                 customer = customer,
                 saving = state.isSaving,
+                photoPath = state.vehiclePhotoPath,
+                photoSaving = state.isSavingVehiclePhoto,
                 error = state.error,
-                dismiss = { if (!state.isSaving) { addingVehicle = false; vm.clearMessages() } },
+                onPickPhoto = { photoPicker.launch("image/*") },
+                dismiss = { if (!state.isSaving && !state.isSavingVehiclePhoto) { addingVehicle = false; vm.discardVehiclePhoto(); vm.clearMessages() } },
                 save = { vehicle -> vm.createVehicle(vehicle) { addingVehicle = false } }
             )
         }
@@ -113,6 +147,7 @@ private fun CustomerManagementContent(
     onAdd: () -> Unit,
     onEdit: (PelangganDto) -> Unit,
     onDelete: (PelangganDto) -> Unit,
+    onToggleStatus: (PelangganDto) -> Unit,
     onVehicles: (PelangganDto) -> Unit,
     onDismissMessage: () -> Unit
 ) {
@@ -145,14 +180,26 @@ private fun CustomerManagementContent(
                         Card(Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Text(customer.nama, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    if (customer.isActive) "Status: Aktif" else "Status: Nonaktif",
+                                    color = if (customer.isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.labelMedium
+                                )
                                 Text("Telepon: ${customer.noHp}")
                                 Text("Alamat: ${customer.alamat}")
                                 customer.email?.takeIf(String::isNotBlank)?.let { Text("Email: $it") }
                                 Text("Kendaraan: ${customer.jumlahKendaraan ?: 0} · ${if (customer.userId == null) "Pelanggan walk-in" else "Akun aplikasi terhubung"}", style = MaterialTheme.typography.bodySmall)
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    TextButton(onClick = { onVehicles(customer) }) { Text("Kendaraan") }
-                                    TextButton(onClick = { onEdit(customer) }) { Text("Ubah") }
-                                    TextButton(onClick = { onDelete(customer) }) { Text("Hapus", color = MaterialTheme.colorScheme.error) }
+                                Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        TextButton(onClick = { onVehicles(customer) }) { Text("Kendaraan") }
+                                        TextButton(onClick = { onEdit(customer) }) { Text("Ubah") }
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        TextButton(onClick = { onToggleStatus(customer) }) {
+                                            Text(if (customer.isActive) "Nonaktifkan" else "Aktifkan")
+                                        }
+                                        TextButton(onClick = { onDelete(customer) }) { Text("Hapus", color = MaterialTheme.colorScheme.error) }
+                                    }
                                 }
                             }
                         }
@@ -190,6 +237,7 @@ private fun CustomerVehiclesDialog(
                         Card(Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text(vehicle.platNomor, fontWeight = FontWeight.SemiBold)
+                                VehiclePhotoPreview(vehicle.foto, "Foto kendaraan ${vehicle.platNomor}")
                                 Text(listOfNotNull(vehicle.merk, vehicle.tipe, vehicle.tahun?.toString()).joinToString(" · "))
                                 vehicle.warna?.takeIf(String::isNotBlank)?.let { Text("Warna: $it") }
                                 vehicle.kmTerakhir?.let { Text("Kilometer terakhir: $it km") }
@@ -200,7 +248,9 @@ private fun CustomerVehiclesDialog(
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
-        confirmButton = { TextButton(onClick = addVehicle) { Text("Tambah kendaraan") } },
+        confirmButton = {
+            if (customer.isActive) TextButton(onClick = addVehicle) { Text("Tambah kendaraan") }
+        },
         dismissButton = { TextButton(enabled = !saving, onClick = dismiss) { Text("Tutup") } }
     )
 }
@@ -209,7 +259,10 @@ private fun CustomerVehiclesDialog(
 private fun VehicleFormDialog(
     customer: PelangganDto,
     saving: Boolean,
+    photoPath: String?,
+    photoSaving: Boolean,
     error: String?,
+    onPickPhoto: () -> Unit,
     dismiss: () -> Unit,
     save: (KendaraanDto) -> Unit
 ) {
@@ -224,7 +277,7 @@ private fun VehicleFormDialog(
         onDismissRequest = dismiss,
         title = { Text("Tambah kendaraan") },
         text = {
-            Column(Modifier.height(430.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.height(480.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Pemilik: ${customer.nama}")
                 OutlinedTextField(plate, { plate = it.uppercase(); validation = null }, Modifier.fillMaxWidth(), label = { Text("Nomor polisi *") }, singleLine = true)
                 OutlinedTextField(make, { make = it; validation = null }, Modifier.fillMaxWidth(), label = { Text("Merek *") }, singleLine = true)
@@ -232,13 +285,17 @@ private fun VehicleFormDialog(
                 OutlinedTextField(year, { year = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), label = { Text("Tahun (opsional)") }, singleLine = true)
                 OutlinedTextField(color, { color = it }, Modifier.fillMaxWidth(), label = { Text("Warna") }, singleLine = true)
                 OutlinedTextField(mileage, { mileage = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), label = { Text("Kilometer terakhir") }, singleLine = true)
-                Text("Foto kendaraan dapat ditambahkan melalui penyimpanan foto lokal sesuai tahap REQ-12.", style = MaterialTheme.typography.bodySmall)
+                OutlinedButton(enabled = !photoSaving && !saving, onClick = onPickPhoto) {
+                    Text(if (photoSaving) "Menyimpan foto…" else if (photoPath == null) "Pilih foto kendaraan" else "Ganti foto kendaraan")
+                }
+                VehiclePhotoPreview(photoPath, "Pratinjau foto kendaraan")
+                Text("Foto dikompres dan disimpan privat di Context.filesDir pada perangkat ini.", style = MaterialTheme.typography.bodySmall)
                 validation?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = {
-            TextButton(enabled = !saving, onClick = {
+            TextButton(enabled = !saving && !photoSaving, onClick = {
                 val parsedYear = year.toIntOrNull()
                 val parsedMileage = mileage.toIntOrNull()
                 if (plate.isBlank() || make.isBlank() || model.isBlank()) validation = "Nomor polisi, merek, dan tipe wajib diisi."
@@ -246,7 +303,7 @@ private fun VehicleFormDialog(
                 else if (parsedMileage == null) validation = "Kilometer harus berupa angka."
                 else save(KendaraanDto(
                     id = "", pelangganId = customer.id, platNomor = plate.trim(), merk = make.trim(), tipe = model.trim(),
-                    tahun = parsedYear, warna = color.trim(), kmTerakhir = parsedMileage, foto = null, isActive = true
+                    tahun = parsedYear, warna = color.trim(), kmTerakhir = parsedMileage, foto = photoPath, isActive = true
                 ))
             }) { Text(if (saving) "Menyimpan…" else "Simpan") }
         },

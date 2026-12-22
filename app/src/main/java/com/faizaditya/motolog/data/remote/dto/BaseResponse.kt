@@ -145,7 +145,8 @@ data class CustomerKendaraanDto(
     @SerializedName("tahun") val tahun: Int?,
     @SerializedName("nomor_polisi") val nomorPolisi: String,
     @SerializedName("warna") val warna: String?,
-    @SerializedName("km_terakhir") val kmTerakhir: Int? = null
+    @SerializedName("km_terakhir") val kmTerakhir: Int? = null,
+    @SerializedName("foto") val foto: String? = null
 )
 
 data class CustomerProfileDto(
@@ -169,7 +170,9 @@ data class CustomerServisDto(
     @SerializedName("kendaraan_id") val kendaraanId: String,
     @SerializedName("nomor_polisi") val nomorPolisi: String?,
     @SerializedName("merk") val merk: String?,
-    @SerializedName("model") val model: String?
+    @SerializedName("model") val model: String?,
+    @SerializedName("biaya_jasa") val biayaJasa: BigDecimal? = null,
+    @SerializedName("detail_servis") val detailServis: List<DetailServisDto>? = null
 )
 
 // ── Pelanggan ─────────────────────────────────────────────────────────────────
@@ -181,7 +184,12 @@ data class PelangganDto(
     @SerializedName("no_telepon") val noHp: String,
     @SerializedName("email") val email: String?,
     @SerializedName("alamat")  val alamat: String,
-    @SerializedName("jumlah_kendaraan") val jumlahKendaraan: Int? = null
+    @SerializedName("jumlah_kendaraan") val jumlahKendaraan: Int? = null,
+    @SerializedName("is_active") val isActive: Boolean = true
+)
+
+data class UpdatePelangganStatusRequest(
+    @SerializedName("is_active") val isActive: Boolean
 )
 
 // ── Kendaraan ─────────────────────────────────────────────────────────────────
@@ -255,7 +263,8 @@ data class DetailServisDto(
 
 data class DetailServisInputDto(
     @SerializedName("sparepart_id") val sparepartId: String,
-    @SerializedName("jumlah") val jumlah: Int
+    @SerializedName("jumlah") val jumlah: Int,
+    @SerializedName("harga_satuan") val hargaSatuan: BigDecimal? = null
 )
 
 data class UpdateDetailServisRequest(
