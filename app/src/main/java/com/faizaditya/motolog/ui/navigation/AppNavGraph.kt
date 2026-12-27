@@ -28,8 +28,8 @@ import com.faizaditya.motolog.ui.screens.auth.RegisterViewModel
 import com.faizaditya.motolog.ui.screens.auth.RegisterViewModelFactory
 import com.faizaditya.motolog.ui.screens.dashboard.AccessRestrictedScreen
 import com.faizaditya.motolog.ui.screens.dashboard.admin.AdminDashboardScreen
-import com.faizaditya.motolog.ui.screens.dashboard.MechanicDashboardScreen
-import com.faizaditya.motolog.ui.screens.dashboard.CustomerDashboardScreen
+import com.faizaditya.motolog.ui.screens.dashboard.mechanic.MechanicDashboardScreen
+import com.faizaditya.motolog.ui.screens.dashboard.customer.CustomerDashboardScreen
 import com.faizaditya.motolog.ui.screens.users.UserManagementScreen
 import com.faizaditya.motolog.ui.screens.servis.ServiceManagementScreen
 import com.faizaditya.motolog.ui.screens.pelanggan.CustomerManagementScreen

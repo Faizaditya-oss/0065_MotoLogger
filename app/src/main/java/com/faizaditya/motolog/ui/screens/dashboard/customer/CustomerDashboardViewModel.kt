@@ -1,4 +1,4 @@
-package com.faizaditya.motolog.ui.screens.dashboard
+package com.faizaditya.motolog.ui.screens.dashboard.customer
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
