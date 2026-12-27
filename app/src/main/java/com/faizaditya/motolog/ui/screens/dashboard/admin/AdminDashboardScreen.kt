@@ -47,7 +47,9 @@ fun AdminDashboardScreen(
     onLogout: () -> Unit,
     onManageUsers: () -> Unit,
     onManageServices: () -> Unit,
-    onManageCustomers: () -> Unit
+    onManageCustomers: () -> Unit,
+    onManageVehicles: () -> Unit,
+    onManageInventory: () -> Unit
 ) {
     val dashboardViewModel: AdminDashboardViewModel = viewModel(
         key = "admin-dashboard:${sessionKey.orEmpty()}",
@@ -73,6 +75,8 @@ fun AdminDashboardScreen(
         onManageUsers = onManageUsers,
         onManageServices = onManageServices,
         onManageCustomers = onManageCustomers,
+        onManageVehicles = onManageVehicles,
+        onManageInventory = onManageInventory,
         onOpenInvoices = { showInvoices = true }
     )
 }
@@ -85,6 +89,8 @@ private fun AdminDashboardContent(
     onManageUsers: () -> Unit,
     onManageServices: () -> Unit,
     onManageCustomers: () -> Unit,
+    onManageVehicles: () -> Unit,
+    onManageInventory: () -> Unit,
     onOpenInvoices: () -> Unit
 ) {
     Scaffold(topBar = { DashboardTopBar("Dashboard Admin", onLogout) }) { innerPadding ->
@@ -106,6 +112,8 @@ private fun AdminDashboardContent(
                 Button(onClick = onManageUsers, modifier = Modifier.weight(1f)) { Text("Akun staf") }
             }
             Button(onClick = onManageCustomers, modifier = Modifier.fillMaxWidth()) { Text("Kelola pelanggan") }
+            Button(onClick = onManageVehicles, modifier = Modifier.fillMaxWidth()) { Text("Kelola kendaraan") }
+            Button(onClick = onManageInventory, modifier = Modifier.fillMaxWidth()) { Text("Inventaris sparepart") }
             Button(onClick = onOpenInvoices, modifier = Modifier.fillMaxWidth()) { Text("Nota PDF lokal") }
 
             when {

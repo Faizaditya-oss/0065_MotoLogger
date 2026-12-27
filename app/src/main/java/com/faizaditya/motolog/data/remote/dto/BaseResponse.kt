@@ -146,7 +146,8 @@ data class CustomerKendaraanDto(
     @SerializedName("nomor_polisi") val nomorPolisi: String,
     @SerializedName("warna") val warna: String?,
     @SerializedName("km_terakhir") val kmTerakhir: Int? = null,
-    @SerializedName("foto") val foto: String? = null
+    @SerializedName("foto") val foto: String? = null,
+    @SerializedName("tanggal_servis_terakhir") val tanggalServisTerakhir: String? = null
 )
 
 data class CustomerProfileDto(
@@ -221,6 +222,15 @@ data class SparepartDto(
     @SerializedName("harga_beli")  val hargaBeli: BigDecimal,
     @SerializedName("harga_jual")  val hargaJual: BigDecimal,
     @SerializedName("is_active")   val isActive: Boolean
+)
+
+data class UpdateInventoryRequest(
+    @SerializedName("kode_sparepart") val kode: String,
+    @SerializedName("nama_sparepart") val nama: String,
+    @SerializedName("kategori") val kategori: String,
+    @SerializedName("harga_beli") val hargaBeli: BigDecimal,
+    @SerializedName("harga_jual") val hargaJual: BigDecimal,
+    @SerializedName("is_active") val isActive: Boolean
 )
 
 // ── Servis ───────────────────────────────────────────────────────────────────

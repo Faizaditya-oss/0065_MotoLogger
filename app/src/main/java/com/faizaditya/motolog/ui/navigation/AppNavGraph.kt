@@ -33,6 +33,8 @@ import com.faizaditya.motolog.ui.screens.dashboard.customer.CustomerDashboardScr
 import com.faizaditya.motolog.ui.screens.users.UserManagementScreen
 import com.faizaditya.motolog.ui.screens.servis.ServiceManagementScreen
 import com.faizaditya.motolog.ui.screens.pelanggan.CustomerManagementScreen
+import com.faizaditya.motolog.ui.screens.pelanggan.VehicleManagementScreen
+import com.faizaditya.motolog.ui.screens.sparepart.InventoryScreen
 import kotlinx.coroutines.launch
 
 /**
@@ -170,7 +172,9 @@ fun AppNavGraph(
                     onLogout = logout,
                     onManageUsers = { navController.navigate(Screen.UserList.route) },
                     onManageServices = { navController.navigate(Screen.AdminServiceManagement.route) },
-                    onManageCustomers = { navController.navigate(Screen.PelangganList.route) }
+                    onManageCustomers = { navController.navigate(Screen.PelangganList.route) },
+                    onManageVehicles = { navController.navigate(Screen.AdminVehicleManagement.route) },
+                    onManageInventory = { navController.navigate(Screen.SparepartList.route) }
                 )
                 // Pemeriksaan ini juga melindungi rute jika dibuka secara langsung.
                 else -> AccessRestrictedScreen(role = currentRole, onLogout = logout)
@@ -258,8 +262,15 @@ fun AppNavGraph(
         }
 
         // ── Sparepart ─────────────────────────────────────────────────────────
+        composable(Screen.AdminVehicleManagement.route) {
+            if (currentRole.equals("admin", ignoreCase = true)) {
+                VehicleManagementScreen(apiService) { navController.popBackStack() }
+            } else AccessRestrictedScreen(role = currentRole, onLogout = logout)
+        }
         composable(Screen.SparepartList.route) {
-            // TODO: SparepartListScreen(navController)
+            if (currentRole.equals("admin", ignoreCase = true)) {
+                InventoryScreen(apiService) { navController.popBackStack() }
+            } else AccessRestrictedScreen(role = currentRole, onLogout = logout)
         }
         composable(Screen.SparepartForm.route) { backStackEntry ->
             val sparepartId = backStackEntry.arguments?.getString("sparepartId")

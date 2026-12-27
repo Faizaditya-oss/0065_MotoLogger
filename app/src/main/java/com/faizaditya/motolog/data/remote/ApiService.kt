@@ -92,7 +92,8 @@ interface ApiService {
     @GET("kendaraan")
     suspend fun getKendaraan(
         @Query("page") page: Int = 1,
-        @Query("limit") limit: Int = 100
+        @Query("limit") limit: Int = 100,
+        @Query("search") search: String? = null
     ): Response<BaseResponse<List<KendaraanDto>>>
 
     @GET("kendaraan/{id}")
@@ -118,6 +119,14 @@ interface ApiService {
         @Query("limit") limit: Int = 100
     ): Response<BaseResponse<List<SparepartDto>>>
 
+    @GET("sparepart")
+    suspend fun getInventory(
+        @Query("page") page: Int,
+        @Query("limit") limit: Int,
+        @Query("search") search: String?,
+        @Query("is_active") active: Boolean
+    ): Response<BaseResponse<List<SparepartDto>>>
+
     @GET("sparepart/kategori")
     suspend fun getKategoriSparepart(): Response<BaseResponse<List<String>>>
 
@@ -130,6 +139,9 @@ interface ApiService {
     @PUT("sparepart/{id}")
     suspend fun updateSparepart(@Path("id") id: String, @Body sparepart: SparepartDto): Response<BaseResponse<SparepartDto>>
 
+    @PUT("sparepart/{id}")
+    suspend fun updateInventory(@Path("id") id: String, @Body request: com.faizaditya.motolog.data.remote.dto.UpdateInventoryRequest): Response<BaseResponse<SparepartDto>>
+
     @PATCH("sparepart/{id}/stok")
     suspend fun updateStok(
         @Path("id") id: String,
@@ -137,7 +149,7 @@ interface ApiService {
     ): Response<BaseResponse<StockUpdateResponse>>
 
     @DELETE("sparepart/{id}")
-    suspend fun deleteSparepart(@Path("id") id: String): Response<BaseResponse<Unit>>
+    suspend fun deleteSparepart(@Path("id") id: String): Response<BaseResponse<Any>>
 
     // ── Servis ───────────────────────────────────────────────────────────────
 

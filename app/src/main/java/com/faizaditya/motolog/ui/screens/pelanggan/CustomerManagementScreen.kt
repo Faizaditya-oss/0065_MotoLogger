@@ -53,6 +53,8 @@ fun CustomerManagementScreen(apiService: ApiService, onBack: () -> Unit) {
     var deleting by remember { mutableStateOf<PelangganDto?>(null) }
     var statusTarget by remember { mutableStateOf<PelangganDto?>(null) }
     var addingVehicle by remember { mutableStateOf(false) }
+    var editingVehicle by remember { mutableStateOf<KendaraanDto?>(null) }
+    var deletingVehicle by remember { mutableStateOf<KendaraanDto?>(null) }
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         uri?.let(vm::selectVehiclePhoto)
     }
@@ -120,18 +122,36 @@ fun CustomerManagementScreen(apiService: ApiService, onBack: () -> Unit) {
             saving = state.isSaving,
             error = state.error,
             addVehicle = { addingVehicle = true },
-            dismiss = { addingVehicle = false; vm.closeVehicles() }
+            onEdit = { editingVehicle = it },
+            onDelete = { deletingVehicle = it },
+            dismiss = { addingVehicle = false; editingVehicle = null; deletingVehicle = null; vm.closeVehicles() }
         )
-        if (addingVehicle) {
+        if (addingVehicle || editingVehicle != null) {
             VehicleFormDialog(
-                customer = customer,
+                customerId = customer.id,
+                customerName = customer.nama,
+                initial = editingVehicle,
                 saving = state.isSaving,
-                photoPath = state.vehiclePhotoPath,
+                photoPath = state.vehiclePhotoPath ?: editingVehicle?.foto,
                 photoSaving = state.isSavingVehiclePhoto,
                 error = state.error,
                 onPickPhoto = { photoPicker.launch("image/*") },
-                dismiss = { if (!state.isSaving && !state.isSavingVehiclePhoto) { addingVehicle = false; vm.discardVehiclePhoto(); vm.clearMessages() } },
-                save = { vehicle -> vm.createVehicle(vehicle) { addingVehicle = false } }
+                dismiss = { if (!state.isSaving && !state.isSavingVehiclePhoto) { addingVehicle = false; editingVehicle = null; vm.discardVehiclePhoto(); vm.clearMessages() } },
+                save = { vehicle ->
+                    if (editingVehicle == null) vm.createVehicle(vehicle) { addingVehicle = false }
+                    else vm.updateVehicle(vehicle, editingVehicle?.foto) { editingVehicle = null }
+                }
+            )
+        }
+        deletingVehicle?.let { vehicle ->
+            AlertDialog(
+                onDismissRequest = { if (!state.isSaving) deletingVehicle = null },
+                title = { Text("Hapus kendaraan?") },
+                text = { Text("Kendaraan " + vehicle.platNomor + " akan dihapus jika tidak memiliki riwayat servis.") },
+                confirmButton = { TextButton(enabled = !state.isSaving, onClick = {
+                    vm.deleteVehicle(vehicle) { deletingVehicle = null }
+                }) { Text("Hapus") } },
+                dismissButton = { TextButton(enabled = !state.isSaving, onClick = { deletingVehicle = null; vm.clearMessages() }) { Text("Batal") } }
             )
         }
     }
@@ -218,8 +238,14 @@ private fun CustomerVehiclesDialog(
     saving: Boolean,
     error: String?,
     addVehicle: () -> Unit,
+    onEdit: (KendaraanDto) -> Unit,
+    onDelete: (KendaraanDto) -> Unit,
     dismiss: () -> Unit
 ) {
+    var search by remember(customer.id) { mutableStateOf("") }
+    val filtered = vehicles.filter {
+        listOf(it.platNomor, it.merk, it.tipe).any { value -> value.contains(search.trim(), ignoreCase = true) }
+    }
     AlertDialog(
         onDismissRequest = { if (!saving) dismiss() },
         title = { Text("Kendaraan · ${customer.nama}") },
@@ -230,10 +256,12 @@ private fun CustomerVehiclesDialog(
                     else "Pelanggan ini belum memiliki akun aplikasi. Kendaraan tercatat di dashboard Admin, tetapi belum muncul di dashboard pelanggan.",
                     style = MaterialTheme.typography.bodySmall
                 )
+                OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(),
+                    label = { Text("Cari plat, merek, atau tipe") }, singleLine = true)
                 when {
                     loading -> CircularProgressIndicator()
-                    vehicles.isEmpty() -> Text("Belum ada kendaraan untuk pelanggan ini.")
-                    else -> vehicles.forEach { vehicle ->
+                    filtered.isEmpty() -> Text("Tidak ada kendaraan yang cocok.")
+                    else -> filtered.forEach { vehicle ->
                         Card(Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text(vehicle.platNomor, fontWeight = FontWeight.SemiBold)
@@ -241,6 +269,10 @@ private fun CustomerVehiclesDialog(
                                 Text(listOfNotNull(vehicle.merk, vehicle.tipe, vehicle.tahun?.toString()).joinToString(" · "))
                                 vehicle.warna?.takeIf(String::isNotBlank)?.let { Text("Warna: $it") }
                                 vehicle.kmTerakhir?.let { Text("Kilometer terakhir: $it km") }
+                                Row {
+                                    TextButton(onClick = { onEdit(vehicle) }) { Text("Ubah") }
+                                    TextButton(onClick = { onDelete(vehicle) }) { Text("Hapus") }
+                                }
                             }
                         }
                     }
@@ -256,8 +288,10 @@ private fun CustomerVehiclesDialog(
 }
 
 @Composable
-private fun VehicleFormDialog(
-    customer: PelangganDto,
+internal fun VehicleFormDialog(
+    customerId: String,
+    customerName: String,
+    initial: KendaraanDto?,
     saving: Boolean,
     photoPath: String?,
     photoSaving: Boolean,
@@ -266,19 +300,19 @@ private fun VehicleFormDialog(
     dismiss: () -> Unit,
     save: (KendaraanDto) -> Unit
 ) {
-    var plate by remember { mutableStateOf("") }
-    var make by remember { mutableStateOf("") }
-    var model by remember { mutableStateOf("") }
-    var year by remember { mutableStateOf("") }
-    var color by remember { mutableStateOf("") }
-    var mileage by remember { mutableStateOf("0") }
+    var plate by remember(initial?.id) { mutableStateOf(initial?.platNomor.orEmpty()) }
+    var make by remember(initial?.id) { mutableStateOf(initial?.merk.orEmpty()) }
+    var model by remember(initial?.id) { mutableStateOf(initial?.tipe.orEmpty()) }
+    var year by remember(initial?.id) { mutableStateOf(initial?.tahun?.toString().orEmpty()) }
+    var color by remember(initial?.id) { mutableStateOf(initial?.warna.orEmpty()) }
+    var mileage by remember(initial?.id) { mutableStateOf(initial?.kmTerakhir?.toString() ?: "0") }
     var validation by remember { mutableStateOf<String?>(null) }
     AlertDialog(
         onDismissRequest = dismiss,
-        title = { Text("Tambah kendaraan") },
+        title = { Text(if (initial == null) "Tambah kendaraan" else "Ubah kendaraan") },
         text = {
             Column(Modifier.height(480.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Pemilik: ${customer.nama}")
+                Text("Pemilik: $customerName")
                 OutlinedTextField(plate, { plate = it.uppercase(); validation = null }, Modifier.fillMaxWidth(), label = { Text("Nomor polisi *") }, singleLine = true)
                 OutlinedTextField(make, { make = it; validation = null }, Modifier.fillMaxWidth(), label = { Text("Merek *") }, singleLine = true)
                 OutlinedTextField(model, { model = it; validation = null }, Modifier.fillMaxWidth(), label = { Text("Tipe / model *") }, singleLine = true)
@@ -302,8 +336,8 @@ private fun VehicleFormDialog(
                 else if (year.isNotBlank() && parsedYear == null) validation = "Tahun tidak valid."
                 else if (parsedMileage == null) validation = "Kilometer harus berupa angka."
                 else save(KendaraanDto(
-                    id = "", pelangganId = customer.id, platNomor = plate.trim(), merk = make.trim(), tipe = model.trim(),
-                    tahun = parsedYear, warna = color.trim(), kmTerakhir = parsedMileage, foto = photoPath, isActive = true
+                    id = initial?.id.orEmpty(), pelangganId = customerId, platNomor = plate.trim(), merk = make.trim(), tipe = model.trim(),
+                    tahun = parsedYear, warna = color.trim(), kmTerakhir = parsedMileage, foto = photoPath, isActive = initial?.isActive ?: true
                 ))
             }) { Text(if (saving) "Menyimpan…" else "Simpan") }
         },

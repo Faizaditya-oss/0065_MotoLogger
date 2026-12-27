@@ -25,6 +25,12 @@ import com.faizaditya.motolog.ui.screens.dashboard.components.serviceStatusColor
 import com.faizaditya.motolog.ui.screens.dashboard.components.serviceStatusLabel
 import com.faizaditya.motolog.ui.screens.invoice.InvoiceExportButton
 import com.faizaditya.motolog.ui.screens.pelanggan.VehiclePhotoPreview
+import com.faizaditya.motolog.domain.ServiceDateStatus
+import com.faizaditya.motolog.domain.ServiceRecommendation
+import com.faizaditya.motolog.domain.recommendService
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import java.text.NumberFormat
 
 @Composable
 internal fun CustomerVehicleSection(vehicles: List<CustomerKendaraanDto>) {
@@ -54,8 +60,30 @@ private fun CustomerVehicleCard(vehicle: CustomerKendaraanDto) {
             vehicle.kmTerakhir?.let {
                 Text("Kilometer terakhir: $it km", style = MaterialTheme.typography.bodySmall)
             }
+            ServiceRecommendationContent(recommendService(vehicle.kmTerakhir, vehicle.tanggalServisTerakhir))
         }
     }
+}
+
+@Composable
+internal fun ServiceRecommendationContent(recommendation: ServiceRecommendation) {
+            Text("Rekomendasi servis berkala", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            if (recommendation.dateStatus == ServiceDateStatus.NO_HISTORY) {
+                Text("Belum ada servis selesai sebagai dasar rekomendasi.", style = MaterialTheme.typography.bodySmall)
+            } else {
+                val dateFormat = DateTimeFormatter.ofPattern("d MMMM uuuu", Locale.forLanguageTag("id-ID"))
+                recommendation.targetDate?.let { Text("Target tanggal: " + it.format(dateFormat)) }
+                val kmFormat = NumberFormat.getIntegerInstance(Locale.forLanguageTag("id-ID"))
+                Text("Target kilometer: " + (recommendation.targetKm?.let { kmFormat.format(it) + " km" } ?: "Belum tersedia"))
+                Text(when (recommendation.dateStatus) {
+                    ServiceDateStatus.UPCOMING -> "Status tanggal: Belum jatuh tempo"
+                    ServiceDateStatus.DUE_TODAY -> "Status tanggal: Jatuh tempo hari ini"
+                    ServiceDateStatus.OVERDUE -> "Status tanggal: Terlewat"
+                    ServiceDateStatus.NO_HISTORY -> "Belum tersedia"
+                }, color = if (recommendation.dateStatus == ServiceDateStatus.OVERDUE ||
+                    recommendation.dateStatus == ServiceDateStatus.DUE_TODAY) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
 }
 
 @Composable

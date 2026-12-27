@@ -22,6 +22,9 @@ data class CustomerManagementState(
     val customers: List<PelangganDto> = emptyList(),
     val selectedCustomer: PelangganDto? = null,
     val vehicles: List<KendaraanDto> = emptyList(),
+    val vehicleResults: List<KendaraanDto> = emptyList(),
+    val vehicleSearch: String = "",
+    val vehicleResultsLoading: Boolean = false,
     val isLoadingVehicles: Boolean = false,
     val vehiclePhotoPath: String? = null,
     val isSavingVehiclePhoto: Boolean = false,
@@ -37,6 +40,45 @@ class CustomerManagementViewModel(private val api: ApiService, private val appCo
     private val _state = MutableStateFlow(CustomerManagementState())
     val state: StateFlow<CustomerManagementState> = _state.asStateFlow()
     private var searchJob: Job? = null
+    private var vehicleSearchJob: Job? = null
+
+    fun searchVehicles(search: String) {
+        _state.value = _state.value.copy(vehicleSearch = search)
+        vehicleSearchJob?.cancel()
+        vehicleSearchJob = viewModelScope.launch {
+            delay(300)
+            loadVehicleResults(search)
+        }
+    }
+
+    fun reloadVehicleResults() {
+        vehicleSearchJob?.cancel()
+        vehicleSearchJob = viewModelScope.launch { loadVehicleResults(_state.value.vehicleSearch) }
+    }
+
+    private suspend fun loadVehicleResults(search: String) {
+        _state.value = _state.value.copy(vehicleResultsLoading = true, error = null)
+        try {
+            val results = mutableListOf<KendaraanDto>()
+            var page = 1
+            while (true) {
+                val response = api.getKendaraan(page, 100, search.takeIf(String::isNotBlank))
+                if (!response.isSuccessful || response.body()?.success != true) {
+                    _state.value = _state.value.copy(vehicleResultsLoading = false, error = response.body()?.message ?: "Daftar kendaraan gagal dimuat.")
+                    return
+                }
+                val batch = response.body()?.data.orEmpty()
+                results.addAll(batch)
+                if (batch.size < 100) break
+                page++
+            }
+            _state.value = _state.value.copy(vehicleResults = results, vehicleResultsLoading = false)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            _state.value = _state.value.copy(vehicleResultsLoading = false, error = "Daftar kendaraan gagal dimuat.")
+        }
+    }
 
     init {
         viewModelScope.launch {
@@ -116,6 +158,38 @@ class CustomerManagementViewModel(private val api: ApiService, private val appCo
         _state.value = _state.value.copy(isSaving = false, notice = "Kendaraan berhasil ditambahkan untuk ${_state.value.selectedCustomer?.nama.orEmpty()}.")
         _state.value = _state.value.copy(vehiclePhotoPath = null)
         onCreated()
+        _state.value.selectedCustomer?.let { loadVehicles(it) }
+        loadCustomers(_state.value.search)
+    }
+
+    fun updateVehicle(vehicle: KendaraanDto, originalPhoto: String?, onSaved: () -> Unit) = viewModelScope.launch {
+        _state.value = _state.value.copy(isSaving = true, error = null)
+        val stagedPhoto = _state.value.vehiclePhotoPath
+        val response = runCatching {
+            api.updateKendaraan(vehicle.id, vehicle.copy(foto = stagedPhoto ?: vehicle.foto))
+        }.getOrNull()
+        if (response == null || !response.isSuccessful || response.body()?.success != true) {
+            _state.value = _state.value.copy(isSaving = false,
+                error = response?.body()?.message ?: responseError(response?.errorBody()?.string()) ?: "Kendaraan gagal diperbarui.")
+            return@launch
+        }
+        _state.value = _state.value.copy(isSaving = false, vehiclePhotoPath = null, notice = "Kendaraan berhasil diperbarui.")
+        if (stagedPhoto != null && originalPhoto != stagedPhoto) VehiclePhotoStorage.delete(appContext, originalPhoto)
+        onSaved()
+        _state.value.selectedCustomer?.let { loadVehicles(it) }
+    }
+
+    fun deleteVehicle(vehicle: KendaraanDto, onDeleted: () -> Unit) = viewModelScope.launch {
+        _state.value = _state.value.copy(isSaving = true, error = null)
+        val response = runCatching { api.deleteKendaraan(vehicle.id) }.getOrNull()
+        if (response == null || !response.isSuccessful || response.body()?.success != true) {
+            _state.value = _state.value.copy(isSaving = false,
+                error = response?.body()?.message ?: responseError(response?.errorBody()?.string()) ?: "Kendaraan gagal dihapus.")
+            return@launch
+        }
+        _state.value = _state.value.copy(isSaving = false, notice = "Kendaraan berhasil dihapus.")
+        VehiclePhotoStorage.delete(appContext, vehicle.foto)
+        onDeleted()
         _state.value.selectedCustomer?.let { loadVehicles(it) }
         loadCustomers(_state.value.search)
     }

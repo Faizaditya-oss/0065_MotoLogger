@@ -30,6 +30,7 @@ sealed class Screen(val route: String) {
     }
 
     // ── Kendaraan ─────────────────────────────────────────────────────────────
+    object AdminVehicleManagement : Screen("admin/kendaraan")
     object KendaraanList   : Screen("kendaraan/list?pelangganId={pelangganId}") {
         fun createRoute(pelangganId: String? = null) =
             if (pelangganId != null) "kendaraan/list?pelangganId=$pelangganId"
