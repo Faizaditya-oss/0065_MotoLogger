@@ -21,52 +21,80 @@ class TokenAuthenticator(
     private val apiService: ApiService
 ) : Authenticator {
 
+    // Request paralel yang sama-sama kena 401 berbagi satu refresh, bukan saling menimpa token.
+    private val refreshLock = Any()
+
+    companion object {
+        internal fun shouldRetryWithCurrentToken(
+            failedAuthHeader: String?,
+            currentAccessToken: String?
+        ): Boolean = failedAuthHeader != null &&
+            currentAccessToken != null &&
+            "Bearer $currentAccessToken" != failedAuthHeader
+    }
+
     override fun authenticate(route: Route?, response: Response): Request? {
+        if (response.request.url.encodedPath.endsWith("/auth/login")) return null
+        synchronized(refreshLock) {
+            return runBlocking { refreshAndRetry(response) }
+        }
+    }
+
+    private suspend fun refreshAndRetry(response: Response): Request? {
+        val failedAuth = response.request.header("Authorization")
+        val storedRefreshToken = tokenManager.getRefreshToken()
+
         // Cegah infinite loop: request hanya boleh diulang satu kali setelah refresh.
         if (responseCount(response) >= 2) {
-            runBlocking { tokenManager.clearInvalidSession() }
+            tokenManager.clearInvalidSession(storedRefreshToken)
             return null
         }
 
-        // Ambil refresh token dari DataStore secara blocking
-        val refreshToken = runBlocking { tokenManager.getRefreshToken() }
-        if (refreshToken == null) {
-            if (runBlocking { tokenManager.getRole() } != null) {
-                runBlocking { tokenManager.clearInvalidSession() }
-            }
+        val currentAccessToken = tokenManager.getAccessToken()
+        if (shouldRetryWithCurrentToken(failedAuth, currentAccessToken)) {
+            // Request lain sudah memperbarui token saat request ini menunggu giliran refresh.
+            return response.request.newBuilder()
+                .header("Authorization", "Bearer $currentAccessToken")
+                .build()
+        }
+
+        if (storedRefreshToken == null) {
+            tokenManager.clearInvalidSession()
             return null
         }
 
-        // Lakukan refresh token (blocking, dalam Authenticator)
-        val newTokens = runBlocking {
-            try {
-                val refreshResponse = apiService.refreshToken(RefreshTokenRequest(refreshToken))
-                if (refreshResponse.isSuccessful) {
-                    val body = refreshResponse.body()?.data
-                    if (body != null) {
-                        tokenManager.saveTokens(body.accessToken, body.refreshToken)
-                        body
+        return try {
+            val refreshResponse = apiService.refreshToken(RefreshTokenRequest(storedRefreshToken))
+            if (refreshResponse.isSuccessful) {
+                val body = refreshResponse.body()?.data
+                if (body != null) {
+                    val saved = tokenManager.saveRefreshedTokens(
+                        body.accessToken,
+                        body.refreshToken,
+                        storedRefreshToken
+                    )
+                    if (saved) {
+                        response.request.newBuilder()
+                            .header("Authorization", "Bearer ${body.accessToken}")
+                            .build()
                     } else {
-                        tokenManager.clearInvalidSession()
                         null
                     }
                 } else {
-                    // Hapus sesi hanya jika refresh token ditolak; galat server/jaringan
-                    // sementara tidak seharusnya menghapus sesi pengguna.
-                    if (refreshResponse.code() == 401 || refreshResponse.code() == 403) {
-                        tokenManager.clearInvalidSession()
-                    }
+                    tokenManager.clearInvalidSession(storedRefreshToken)
                     null
                 }
-            } catch (e: Exception) {
+            } else {
+                // Hapus sesi hanya jika refresh token ditolak; galat server/jaringan
+                // sementara tidak seharusnya menghapus sesi pengguna.
+                if (refreshResponse.code() == 401 || refreshResponse.code() == 403) {
+                    tokenManager.clearInvalidSession(storedRefreshToken)
+                }
                 null
             }
-        } ?: return null
-
-        // Ulangi request asli dengan access token baru.
-        return response.request.newBuilder()
-            .header("Authorization", "Bearer ${newTokens.accessToken}")
-            .build()
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun responseCount(response: Response): Int {

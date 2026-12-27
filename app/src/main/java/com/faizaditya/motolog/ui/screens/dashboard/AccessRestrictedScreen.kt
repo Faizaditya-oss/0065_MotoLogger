@@ -29,10 +29,9 @@ fun AccessRestrictedScreen(role: String?, onLogout: () -> Unit) {
             modifier = Modifier.fillMaxSize().padding(innerPadding).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("Akses dashboard admin ditolak", style = MaterialTheme.typography.headlineSmall)
+            Text("Akses ditolak", style = MaterialTheme.typography.headlineSmall)
             Text(
-                "Akun $roleName tidak memiliki izin untuk membuka dashboard admin. " +
-                    "Halaman khusus peran Anda belum tersedia.",
+                "Akun $roleName tidak memiliki izin untuk membuka halaman ini.",
                 style = MaterialTheme.typography.bodyLarge
             )
             Button(onClick = onLogout, modifier = Modifier.fillMaxWidth()) {

@@ -9,11 +9,15 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -33,6 +37,14 @@ class TokenManager(private val context: Context) {
     private val _sessionInvalidated = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val sessionInvalidated = _sessionInvalidated.asSharedFlow()
 
+    // Cache sesi di memori agar interceptor tidak membaca DataStore + dekripsi Keystore tiap request.
+    private val tokenMutex = Mutex()
+    private var cacheLoaded = false
+    private var cachedAccessToken: String? = null
+    private var cachedRefreshToken: String? = null
+    private var cachedUserId: String? = null
+    private var cachedRole: String? = null
+
     companion object {
         private val KEY_ACCESS_TOKEN  = stringPreferencesKey("access_token")
         private val KEY_REFRESH_TOKEN = stringPreferencesKey("refresh_token")
@@ -47,29 +59,72 @@ class TokenManager(private val context: Context) {
         private const val KEY_SIZE_BITS = 256
         private const val TAG_LENGTH_BITS = 128
         private val keystoreLock = Any()
+
+        internal fun shouldInvalidateSession(
+            currentRefreshToken: String?,
+            failedRefreshToken: String?,
+            hasSessionData: Boolean
+        ): Boolean {
+            if (!hasSessionData) return false
+            if (failedRefreshToken == null) return currentRefreshToken == null
+            return currentRefreshToken == null || currentRefreshToken == failedRefreshToken
+        }
     }
 
     // ── Simpan ───────────────────────────────────────────────────────────────
 
-    suspend fun saveTokens(accessToken: String, refreshToken: String) {
-        val encryptedAccessToken = encrypt(accessToken)
-        val encryptedRefreshToken = encrypt(refreshToken)
-        context.dataStore.edit { prefs ->
-            prefs[KEY_ACCESS_TOKEN]  = encryptedAccessToken
-            prefs[KEY_REFRESH_TOKEN] = encryptedRefreshToken
-        }
+    suspend fun saveSession(accessToken: String, refreshToken: String, userId: String, role: String) {
+        writeTokens(accessToken, refreshToken, userId, role)
     }
 
-    suspend fun saveUserId(userId: String) {
-        context.dataStore.edit { prefs ->
-            prefs[KEY_USER_ID] = userId
+    // Hanya menyimpan hasil refresh jika sesi belum logout/berganti akun selama request berjalan.
+    suspend fun saveRefreshedTokens(
+        accessToken: String,
+        refreshToken: String,
+        expectedRefreshToken: String
+    ): Boolean = writeTokens(
+        accessToken,
+        refreshToken,
+        expectedRefreshToken = expectedRefreshToken
+    )
+
+    // Enkripsi Keystore + tulis DataStore dijalankan di IO agar login tidak membekukan UI.
+    private suspend fun writeTokens(
+        accessToken: String,
+        refreshToken: String,
+        userId: String? = null,
+        role: String? = null,
+        expectedRefreshToken: String? = null
+    ): Boolean = tokenMutex.withLock {
+        loadCacheLocked()
+        if (expectedRefreshToken != null && cachedRefreshToken != expectedRefreshToken) {
+            return@withLock false
         }
+        withContext(Dispatchers.IO) {
+            val encryptedAccessToken = encrypt(accessToken)
+            val encryptedRefreshToken = encrypt(refreshToken)
+            context.dataStore.edit { prefs ->
+                prefs[KEY_ACCESS_TOKEN]  = encryptedAccessToken
+                prefs[KEY_REFRESH_TOKEN] = encryptedRefreshToken
+                if (userId != null) prefs[KEY_USER_ID] = userId
+                if (role != null) prefs[KEY_ROLE] = role
+            }
+        }
+        cachedAccessToken = accessToken
+        cachedRefreshToken = refreshToken
+        if (userId != null) cachedUserId = userId
+        if (role != null) cachedRole = role
+        true
     }
 
-    suspend fun saveRole(role: String) {
-        context.dataStore.edit { prefs ->
-            prefs[KEY_ROLE] = role
-        }
+    private suspend fun loadCacheLocked() {
+        if (cacheLoaded) return
+        val prefs = context.dataStore.data.first()
+        cachedAccessToken = prefs[KEY_ACCESS_TOKEN]?.let(::decryptOrNull)
+        cachedRefreshToken = prefs[KEY_REFRESH_TOKEN]?.let(::decryptOrNull)
+        cachedUserId = prefs[KEY_USER_ID]
+        cachedRole = prefs[KEY_ROLE]
+        cacheLoaded = true
     }
 
     // ── Baca (Flow) ──────────────────────────────────────────────────────────
@@ -86,22 +141,46 @@ class TokenManager(private val context: Context) {
     val roleFlow: Flow<String?> = context.dataStore.data
         .map { prefs -> prefs[KEY_ROLE] }
 
+    // Role dan user ID dibaca dari edit DataStore yang sama agar tidak pernah tampak setengah sesi.
+    val sessionIdentityFlow: Flow<Pair<String?, String?>> = context.dataStore.data
+        .map { prefs -> prefs[KEY_ROLE] to prefs[KEY_USER_ID] }
+
     // ── Baca (suspend, sekali jalan) ─────────────────────────────────────────
 
-    suspend fun getAccessToken(): String?  = accessTokenFlow.first()
-    suspend fun getRefreshToken(): String? = refreshTokenFlow.first()
-    suspend fun getUserId(): String?       = userIdFlow.first()
-    suspend fun getRole(): String?         = roleFlow.first()
+    suspend fun getAccessToken(): String?  = tokenMutex.withLock { loadCacheLocked(); cachedAccessToken }
+    suspend fun getRefreshToken(): String? = tokenMutex.withLock { loadCacheLocked(); cachedRefreshToken }
+    suspend fun getUserId(): String?       = tokenMutex.withLock { loadCacheLocked(); cachedUserId }
+    suspend fun getRole(): String?         = tokenMutex.withLock { loadCacheLocked(); cachedRole }
 
     // ── Hapus (Logout) ───────────────────────────────────────────────────────
 
     suspend fun clearAll() {
-        context.dataStore.edit { it.clear() }
+        tokenMutex.withLock {
+            context.dataStore.edit { it.clear() }
+            cacheLoaded = true
+            cachedAccessToken = null
+            cachedRefreshToken = null
+            cachedUserId = null
+            cachedRole = null
+        }
     }
 
-    suspend fun clearInvalidSession() {
-        clearAll()
-        _sessionInvalidated.emit(Unit)
+    // Pemeriksaan + penghapusan dikunci bersama penulisan sesi agar 401 lama tidak menghapus sesi baru.
+    suspend fun clearInvalidSession(failedRefreshToken: String? = null) {
+        val cleared = tokenMutex.withLock {
+            loadCacheLocked()
+            val hasSessionData = cachedRefreshToken != null || cachedAccessToken != null || cachedRole != null
+            if (!shouldInvalidateSession(cachedRefreshToken, failedRefreshToken, hasSessionData)) {
+                return@withLock false
+            }
+            context.dataStore.edit { it.clear() }
+            cachedAccessToken = null
+            cachedRefreshToken = null
+            cachedUserId = null
+            cachedRole = null
+            true
+        }
+        if (cleared) _sessionInvalidated.emit(Unit)
     }
 
     private fun encrypt(value: String): String = synchronized(keystoreLock) {

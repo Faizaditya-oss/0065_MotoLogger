@@ -44,9 +44,11 @@ import com.faizaditya.motolog.ui.screens.invoice.LocalInvoicesScreen
 @Composable
 fun CustomerDashboardScreen(
     apiService: ApiService,
+    sessionKey: String?,
     onLogout: () -> Unit
 ) {
     val dashboardViewModel: CustomerDashboardViewModel = viewModel(
+        key = "customer-dashboard:${sessionKey.orEmpty()}",
         factory = CustomerDashboardViewModelFactory(apiService)
     )
     val state by dashboardViewModel.uiState.collectAsState()

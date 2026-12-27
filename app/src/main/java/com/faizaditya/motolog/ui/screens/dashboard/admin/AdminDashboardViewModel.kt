@@ -1,4 +1,4 @@
-package com.faizaditya.motolog.ui.screens.dashboard
+package com.faizaditya.motolog.ui.screens.dashboard.admin
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -6,10 +6,12 @@ import androidx.lifecycle.viewModelScope
 import com.faizaditya.motolog.data.remote.ApiService
 import com.faizaditya.motolog.data.remote.dto.ServiceSummaryDto
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.Job
 import java.io.IOException
 
 data class AdminDashboardUiState(
@@ -17,7 +19,10 @@ data class AdminDashboardUiState(
     val summary: ServiceSummaryDto? = null,
     val errorMessage: String? = null,
     val accessDenied: Boolean = false
-)
+) {
+    val hasNoServices: Boolean
+        get() = summary != null && (summary.totalServis ?: 0) == 0
+}
 
 class AdminDashboardViewModel(private val apiService: ApiService) : ViewModel() {
     private val _uiState = MutableStateFlow(AdminDashboardUiState())
@@ -34,37 +39,43 @@ class AdminDashboardViewModel(private val apiService: ApiService) : ViewModel() 
             val previous = _uiState.value
             _uiState.value = previous.copy(isLoading = previous.summary == null, errorMessage = null)
             try {
-                val profileResponse = apiService.getProfile()
-                val profileBody = profileResponse.body()
-                val profile = profileBody?.data
-                if (!profileResponse.isSuccessful || profileBody?.success != true || profile == null) {
-                    _uiState.value = AdminDashboardUiState(
-                        isLoading = false,
-                        summary = previous.summary,
-                        errorMessage = profileBody?.message ?: "Tidak dapat memverifikasi peran akun."
-                    )
-                    return@launch
-                }
-                if (!profile.role.equals("admin", ignoreCase = true)) {
-                    _uiState.value = AdminDashboardUiState(
-                        isLoading = false,
-                        summary = previous.summary,
-                        accessDenied = true
-                    )
-                    return@launch
-                }
+                coroutineScope {
+                    val profileRequest = async { apiService.getProfile() }
+                    val statsRequest = async { apiService.getServisStats() }
 
-                val response = apiService.getServisStats()
-                val body = response.body()
-                val summary = body?.data?.ringkasan
-                if (response.isSuccessful && body?.success == true && summary != null) {
-                    _uiState.value = AdminDashboardUiState(isLoading = false, summary = summary)
-                } else {
-                    _uiState.value = AdminDashboardUiState(
-                        isLoading = false,
-                        summary = previous.summary,
-                        errorMessage = body?.message ?: "Ringkasan servis belum dapat dimuat."
-                    )
+                    val profileResponse = profileRequest.await()
+                    val profileBody = profileResponse.body()
+                    val profile = profileBody?.data
+                    if (!profileResponse.isSuccessful || profileBody?.success != true || profile == null) {
+                        statsRequest.cancel()
+                        _uiState.value = AdminDashboardUiState(
+                            isLoading = false,
+                            summary = previous.summary,
+                            errorMessage = profileBody?.message ?: "Tidak dapat memverifikasi peran akun."
+                        )
+                        return@coroutineScope
+                    }
+                    if (!profile.role.equals("admin", ignoreCase = true)) {
+                        statsRequest.cancel()
+                        _uiState.value = AdminDashboardUiState(
+                            isLoading = false,
+                            accessDenied = true
+                        )
+                        return@coroutineScope
+                    }
+
+                    val response = statsRequest.await()
+                    val body = response.body()
+                    val summary = body?.data?.ringkasan
+                    if (response.isSuccessful && body?.success == true && summary != null) {
+                        _uiState.value = AdminDashboardUiState(isLoading = false, summary = summary)
+                    } else {
+                        _uiState.value = AdminDashboardUiState(
+                            isLoading = false,
+                            summary = previous.summary,
+                            errorMessage = body?.message ?: "Ringkasan servis belum dapat dimuat."
+                        )
+                    }
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled

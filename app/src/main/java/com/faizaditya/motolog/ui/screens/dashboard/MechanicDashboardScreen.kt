@@ -13,6 +13,9 @@ import com.faizaditya.motolog.data.remote.dto.UpdateStatusRequest
 import com.faizaditya.motolog.ui.screens.servis.ServicePartSelection
 import com.faizaditya.motolog.ui.screens.servis.asPriceText
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -40,13 +43,15 @@ data class MechanicDashboardUiState(
 class MechanicDashboardViewModel(private val apiService: ApiService) : ViewModel() {
     private val _uiState = MutableStateFlow(MechanicDashboardUiState())
     val uiState = _uiState.asStateFlow()
+    private var refreshJob: Job? = null
 
     init {
         refresh()
     }
 
     fun refresh(silent: Boolean = false) {
-        viewModelScope.launch { loadDashboard(showLoading = !silent) }
+        if (refreshJob?.isActive == true) return
+        refreshJob = viewModelScope.launch { loadDashboard(showLoading = !silent) }
     }
 
     fun updateStatus(serviceId: String, status: String) {
@@ -200,95 +205,106 @@ class MechanicDashboardViewModel(private val apiService: ApiService) : ViewModel
     private suspend fun loadDashboard(showLoading: Boolean) {
         _uiState.update { it.copy(isLoading = showLoading, errorMessage = null, accessDenied = false) }
         try {
-            // Role dari server menjadi sumber otorisasi; nilai lokal saja tidak cukup.
-            val profileResponse = apiService.getProfile()
-            val profileBody = profileResponse.body()
-            val profile = profileBody?.data
-            if (!profileResponse.isSuccessful || profileBody?.success != true || profile == null) {
-                _uiState.update {
-                    it.copy(isLoading = false, errorMessage = "Tidak dapat memverifikasi akun mekanik.")
-                }
-                return
-            }
-            if (!profile.role.equals("mekanik", ignoreCase = true)) {
-                _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        accessDenied = true,
-                        mechanicName = null,
-                        summary = null,
-                        orders = emptyList()
-                    )
-                }
-                return
-            }
+            coroutineScope {
+                val profileRequest = async { apiService.getProfile() }
+                val statsRequest = async { apiService.getCurrentMechanicStats() }
+                val ordersRequest = async { apiService.getCurrentMechanicServis() }
 
-            val statsResponse = apiService.getCurrentMechanicStats()
-            val statsBody = statsResponse.body()
-            val summary = statsBody?.data?.ringkasan
-            if (!statsResponse.isSuccessful || statsBody?.success != true || summary == null) {
-                _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        errorMessage = statsBody?.message ?: "Ringkasan pekerjaan belum dapat dimuat."
-                    )
+                // Role dari server menjadi sumber otorisasi; nilai lokal saja tidak cukup.
+                val profileResponse = profileRequest.await()
+                val profileBody = profileResponse.body()
+                val profile = profileBody?.data
+                if (!profileResponse.isSuccessful || profileBody?.success != true || profile == null) {
+                    statsRequest.cancel()
+                    ordersRequest.cancel()
+                    _uiState.update {
+                        it.copy(isLoading = false, errorMessage = "Tidak dapat memverifikasi akun mekanik.")
+                    }
+                    return@coroutineScope
                 }
-                return
-            }
-
-            val ordersResponse = apiService.getCurrentMechanicServis()
-            val ordersBody = ordersResponse.body()
-            val assignedOrders = if (ordersResponse.isSuccessful && ordersBody?.success == true) {
-                ordersBody.data.orEmpty()
-            } else if (ordersResponse.code() == 404 || ordersResponse.code() == 405) {
-                // Backward compatibility while a running backend still exposes only GET /servis.
-                // That endpoint scopes mechanic results to req.user.id; keep only active work here.
-                val legacyResponse = apiService.getServis(limit = 100)
-                val legacyBody = legacyResponse.body()
-                if (!legacyResponse.isSuccessful || legacyBody?.success != true) {
+                if (!profile.role.equals("mekanik", ignoreCase = true)) {
+                    statsRequest.cancel()
+                    ordersRequest.cancel()
                     _uiState.update {
                         it.copy(
                             isLoading = false,
-                            errorMessage = legacyBody?.message
-                                ?: "Antrean mekanik belum tersedia. Restart backend agar rute antrean terbaru dimuat."
+                            accessDenied = true,
+                            mechanicName = null,
+                            summary = null,
+                            orders = emptyList()
                         )
                     }
-                    return
+                    return@coroutineScope
                 }
-                legacyBody.data.orEmpty()
-                    .filter { it.status.equals("menunggu", true) || it.status.equals("proses", true) }
-                    .map { service ->
-                        MechanicServisDto(
-                            id = service.id,
-                            nomorServis = service.nomorServis,
-                            status = service.status,
-                            keluhan = service.keluhan,
-                            tanggalMasuk = service.tanggalMasuk,
-                            merk = service.merk,
-                            model = service.model,
-                            nomorPolisi = service.nomorPolisi,
-                            pelangganNama = service.pelangganNama,
-                            pelangganTelepon = service.pelangganTelepon
+
+                val statsResponse = statsRequest.await()
+                val statsBody = statsResponse.body()
+                val summary = statsBody?.data?.ringkasan
+                if (!statsResponse.isSuccessful || statsBody?.success != true || summary == null) {
+                    ordersRequest.cancel()
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            errorMessage = statsBody?.message ?: "Ringkasan pekerjaan belum dapat dimuat."
                         )
                     }
-            } else {
+                    return@coroutineScope
+                }
+
+                val ordersResponse = ordersRequest.await()
+                val ordersBody = ordersResponse.body()
+                val assignedOrders = if (ordersResponse.isSuccessful && ordersBody?.success == true) {
+                    ordersBody.data.orEmpty()
+                } else if (ordersResponse.code() == 404 || ordersResponse.code() == 405) {
+                    // Backward compatibility while a running backend still exposes only GET /servis.
+                    // That endpoint scopes mechanic results to req.user.id; keep only active work here.
+                    val legacyResponse = apiService.getServis(limit = 100)
+                    val legacyBody = legacyResponse.body()
+                    if (!legacyResponse.isSuccessful || legacyBody?.success != true) {
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                errorMessage = legacyBody?.message
+                                    ?: "Antrean mekanik belum tersedia. Restart backend agar rute antrean terbaru dimuat."
+                            )
+                        }
+                        return@coroutineScope
+                    }
+                    legacyBody.data.orEmpty()
+                        .filter { it.status.equals("menunggu", true) || it.status.equals("proses", true) }
+                        .map { service ->
+                            MechanicServisDto(
+                                id = service.id,
+                                nomorServis = service.nomorServis,
+                                status = service.status,
+                                keluhan = service.keluhan,
+                                tanggalMasuk = service.tanggalMasuk,
+                                merk = service.merk,
+                                model = service.model,
+                                nomorPolisi = service.nomorPolisi,
+                                pelangganNama = service.pelangganNama,
+                                pelangganTelepon = service.pelangganTelepon
+                            )
+                        }
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            errorMessage = ordersBody?.message ?: "Antrean pesanan gagal dimuat (HTTP ${ordersResponse.code()})."
+                        )
+                    }
+                    return@coroutineScope
+                }
+
                 _uiState.update {
                     it.copy(
                         isLoading = false,
-                        errorMessage = ordersBody?.message ?: "Antrean pesanan gagal dimuat (HTTP ${ordersResponse.code()})."
+                        mechanicName = profile.nama,
+                        summary = summary,
+                        orders = assignedOrders,
+                        accessDenied = false
                     )
                 }
-                return
-            }
-
-            _uiState.update {
-                it.copy(
-                    isLoading = false,
-                    mechanicName = profile.nama,
-                    summary = summary,
-                    orders = assignedOrders,
-                    accessDenied = false
-                )
             }
         } catch (cancelled: CancellationException) {
             throw cancelled

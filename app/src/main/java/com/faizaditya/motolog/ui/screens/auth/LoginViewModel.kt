@@ -18,7 +18,8 @@ data class LoginUiState(
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
     val loggedIn: Boolean = false,
-    val role: String? = null
+    val role: String? = null,
+    val userId: String? = null
 )
 
 class LoginViewModel(private val authRepository: AuthRepository) : ViewModel() {
@@ -34,13 +35,21 @@ class LoginViewModel(private val authRepository: AuthRepository) : ViewModel() {
     }
 
     fun resetSession() = _uiState.update {
-        it.copy(loggedIn = false, role = null, password = "", errorMessage = null)
+        it.copy(
+            email = "",
+            loggedIn = false,
+            role = null,
+            userId = null,
+            password = "",
+            errorMessage = null
+        )
     }
 
     fun onSessionExpired() = _uiState.update {
         it.copy(
             loggedIn = false,
             role = null,
+            userId = null,
             password = "",
             isLoading = false,
             errorMessage = "Sesi Anda berakhir. Silakan masuk kembali."
@@ -76,7 +85,13 @@ class LoginViewModel(private val authRepository: AuthRepository) : ViewModel() {
             }
             when (val outcome = authRepository.login(email, password)) {
                 is AuthOutcome.Success -> _uiState.update {
-                    it.copy(isLoading = false, loggedIn = true, role = outcome.session.role, password = "")
+                    it.copy(
+                        isLoading = false,
+                        loggedIn = true,
+                        role = outcome.session.role,
+                        userId = outcome.session.userId,
+                        password = ""
+                    )
                 }
                 is AuthOutcome.Failure -> _uiState.update {
                     it.copy(isLoading = false, errorMessage = outcome.message)

@@ -44,9 +44,11 @@ import java.util.Locale
 @Composable
 fun MechanicDashboardScreen(
     apiService: ApiService,
+    sessionKey: String?,
     onLogout: () -> Unit
 ) {
     val dashboardViewModel: MechanicDashboardViewModel = viewModel(
+        key = "mechanic-dashboard:${sessionKey.orEmpty()}",
         factory = MechanicDashboardViewModelFactory(apiService)
     )
     val state by dashboardViewModel.uiState.collectAsState()

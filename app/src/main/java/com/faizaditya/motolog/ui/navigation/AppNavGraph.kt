@@ -1,11 +1,16 @@
 package com.faizaditya.motolog.ui.navigation
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -22,7 +27,7 @@ import com.faizaditya.motolog.ui.screens.auth.RegisterScreen
 import com.faizaditya.motolog.ui.screens.auth.RegisterViewModel
 import com.faizaditya.motolog.ui.screens.auth.RegisterViewModelFactory
 import com.faizaditya.motolog.ui.screens.dashboard.AccessRestrictedScreen
-import com.faizaditya.motolog.ui.screens.dashboard.AdminDashboardScreen
+import com.faizaditya.motolog.ui.screens.dashboard.admin.AdminDashboardScreen
 import com.faizaditya.motolog.ui.screens.dashboard.MechanicDashboardScreen
 import com.faizaditya.motolog.ui.screens.dashboard.CustomerDashboardScreen
 import com.faizaditya.motolog.ui.screens.users.UserManagementScreen
@@ -53,7 +58,10 @@ fun AppNavGraph(
     )
     val loginState by loginViewModel.uiState.collectAsState()
     val registerState by registerViewModel.uiState.collectAsState()
-    val savedRole by tokenManager.roleFlow.collectAsState(initial = null)
+    val savedSession by tokenManager.sessionIdentityFlow.collectAsState(initial = null)
+    // Role null berarti sesi belum terbaca / sudah dibersihkan, bukan akses ditolak.
+    val currentRole = loginState.role ?: savedSession?.first
+    val sessionKey = loginState.userId ?: savedSession?.second
     val coroutineScope = rememberCoroutineScope()
 
     fun navigateForRole(role: String?) {
@@ -72,11 +80,12 @@ fun AppNavGraph(
     val logout: () -> Unit = {
         loginViewModel.resetSession()
         coroutineScope.launch {
-            authRepository.logout()
+            authRepository.clearSession()
             navController.navigate(Screen.Login.route) {
                 popUpTo(navController.graph.startDestinationId) { inclusive = true }
                 launchSingleTop = true
             }
+            authRepository.logout()
         }
     }
 
@@ -153,52 +162,54 @@ fun AppNavGraph(
 
         // ── Dashboard ─────────────────────────────────────────────────────────
         composable(Screen.Dashboard.route) {
-            val role = loginState.role ?: savedRole
-            if (role.equals("admin", ignoreCase = true)) {
-                AdminDashboardScreen(
+            when {
+                currentRole == null -> SessionLoadingScreen()
+                currentRole.equals("admin", ignoreCase = true) -> AdminDashboardScreen(
                     apiService = apiService,
+                    sessionKey = sessionKey,
                     onLogout = logout,
                     onManageUsers = { navController.navigate(Screen.UserList.route) },
                     onManageServices = { navController.navigate(Screen.AdminServiceManagement.route) },
                     onManageCustomers = { navController.navigate(Screen.PelangganList.route) }
                 )
-            } else {
                 // Pemeriksaan ini juga melindungi rute jika dibuka secara langsung.
-                AccessRestrictedScreen(role = role, onLogout = logout)
+                else -> AccessRestrictedScreen(role = currentRole, onLogout = logout)
             }
         }
 
         composable(Screen.MechanicDashboard.route) {
-            val role = loginState.role ?: savedRole
-            if (role.equals("mekanik", ignoreCase = true)) {
-                MechanicDashboardScreen(apiService = apiService, onLogout = logout)
-            } else {
-                AccessRestrictedScreen(role = role, onLogout = logout)
+            when {
+                currentRole == null -> SessionLoadingScreen()
+                currentRole.equals("mekanik", ignoreCase = true) ->
+                    MechanicDashboardScreen(apiService = apiService, sessionKey = sessionKey, onLogout = logout)
+                else -> AccessRestrictedScreen(role = currentRole, onLogout = logout)
             }
         }
 
         composable(Screen.CustomerDashboard.route) {
-            val role = loginState.role ?: savedRole
-            if (role.equals("pelanggan", ignoreCase = true)) {
-                CustomerDashboardScreen(apiService = apiService, onLogout = logout)
-            } else {
-                AccessRestrictedScreen(role = role, onLogout = logout)
+            when {
+                currentRole == null -> SessionLoadingScreen()
+                currentRole.equals("pelanggan", ignoreCase = true) ->
+                    CustomerDashboardScreen(apiService = apiService, sessionKey = sessionKey, onLogout = logout)
+                else -> AccessRestrictedScreen(role = currentRole, onLogout = logout)
             }
         }
 
         composable(Screen.AccessRestricted.route) {
-            AccessRestrictedScreen(
-                role = loginState.role ?: savedRole,
-                onLogout = logout
-            )
+            if (currentRole == null) {
+                SessionLoadingScreen()
+            } else {
+                AccessRestrictedScreen(role = currentRole, onLogout = logout)
+            }
         }
 
         // ── Pelanggan ─────────────────────────────────────────────────────────
         composable(Screen.PelangganList.route) {
-            if ((loginState.role ?: savedRole).equals("admin", ignoreCase = true)) {
-                CustomerManagementScreen(apiService = apiService, onBack = { navController.popBackStack() })
-            } else {
-                AccessRestrictedScreen(role = loginState.role ?: savedRole, onLogout = logout)
+            when {
+                currentRole == null -> SessionLoadingScreen()
+                currentRole.equals("admin", ignoreCase = true) ->
+                    CustomerManagementScreen(apiService = apiService, onBack = { navController.popBackStack() })
+                else -> AccessRestrictedScreen(role = currentRole, onLogout = logout)
             }
         }
         composable(Screen.PelangganDetail.route) { backStackEntry ->
@@ -226,11 +237,11 @@ fun AppNavGraph(
 
         // ── Servis ────────────────────────────────────────────────────────────
         composable(Screen.AdminServiceManagement.route) {
-            val role = loginState.role ?: savedRole
-            if (role.equals("admin", ignoreCase = true)) {
-                ServiceManagementScreen(api = apiService, onBack = { navController.popBackStack() })
-            } else {
-                AccessRestrictedScreen(role = role, onLogout = logout)
+            when {
+                currentRole == null -> SessionLoadingScreen()
+                currentRole.equals("admin", ignoreCase = true) ->
+                    ServiceManagementScreen(api = apiService, onBack = { navController.popBackStack() })
+                else -> AccessRestrictedScreen(role = currentRole, onLogout = logout)
             }
         }
         composable(Screen.ServisList.route) { backStackEntry ->
@@ -257,11 +268,11 @@ fun AppNavGraph(
 
         // ── Users / Mekanik ───────────────────────────────────────────────────
         composable(Screen.UserList.route) {
-            val role = loginState.role ?: savedRole
-            if (role.equals("admin", ignoreCase = true)) {
-                UserManagementScreen(api = apiService, onBack = { navController.popBackStack() })
-            } else {
-                AccessRestrictedScreen(role = role, onLogout = logout)
+            when {
+                currentRole == null -> SessionLoadingScreen()
+                currentRole.equals("admin", ignoreCase = true) ->
+                    UserManagementScreen(api = apiService, onBack = { navController.popBackStack() })
+                else -> AccessRestrictedScreen(role = currentRole, onLogout = logout)
             }
         }
         composable(Screen.UserForm.route) { backStackEntry ->
@@ -274,5 +285,12 @@ fun AppNavGraph(
             val servisId = backStackEntry.arguments?.getString("servisId")
             // TODO: InvoiceDetailScreen(navController, servisId)
         }
+    }
+}
+
+@Composable
+private fun SessionLoadingScreen() {
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        CircularProgressIndicator()
     }
 }

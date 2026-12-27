@@ -46,9 +46,7 @@ class AuthRepository(
                 if (role !in SUPPORTED_ROLES) {
                     AuthOutcome.Failure("Peran akun tidak dikenali. Hubungi administrator bengkel.")
                 } else {
-                    tokenManager.saveTokens(payload.accessToken, payload.refreshToken)
-                    tokenManager.saveUserId(payload.userId)
-                    tokenManager.saveRole(role)
+                    tokenManager.saveSession(payload.accessToken, payload.refreshToken, payload.userId, role)
                     AuthOutcome.Success(AuthSession(payload.userId, role))
                 }
             }
@@ -100,15 +98,17 @@ class AuthRepository(
         }
     }
 
+    suspend fun clearSession() {
+        withContext(NonCancellable) { tokenManager.clearAll() }
+    }
+
     suspend fun logout() {
         try {
             apiService.logout()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            // Sesi lokal tetap dihapus meski server sedang tidak dapat dihubungi.
-        } finally {
-            withContext(NonCancellable) { tokenManager.clearAll() }
+            // Sesi lokal sudah dihapus sebelum request logout dikirim.
         }
     }
 

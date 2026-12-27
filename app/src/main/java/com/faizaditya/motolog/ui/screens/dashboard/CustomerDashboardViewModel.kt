@@ -8,6 +8,9 @@ import com.faizaditya.motolog.data.remote.dto.CustomerKendaraanDto
 import com.faizaditya.motolog.data.remote.dto.CustomerProfileDto
 import com.faizaditya.motolog.data.remote.dto.CustomerServisDto
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -26,13 +29,15 @@ data class CustomerDashboardUiState(
 class CustomerDashboardViewModel(private val apiService: ApiService) : ViewModel() {
     private val _uiState = MutableStateFlow(CustomerDashboardUiState())
     val uiState = _uiState.asStateFlow()
+    private var refreshJob: Job? = null
 
     init {
         refresh()
     }
 
     fun refresh(silent: Boolean = false) {
-        viewModelScope.launch {
+        if (refreshJob?.isActive == true) return
+        refreshJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = !silent, errorMessage = null, accessDenied = false) }
             loadDashboard()
         }
@@ -40,57 +45,73 @@ class CustomerDashboardViewModel(private val apiService: ApiService) : ViewModel
 
     private suspend fun loadDashboard() {
         try {
-            val authResponse = apiService.getProfile()
-            val authBody = authResponse.body()
-            val authProfile = authBody?.data
-            if (!authResponse.isSuccessful || authBody?.success != true || authProfile == null) {
-                setError(authBody?.message ?: "Tidak dapat memverifikasi akun.")
-                return
-            }
-            if (!authProfile.role.equals("pelanggan", ignoreCase = true)) {
+            coroutineScope {
+                val authRequest = async { apiService.getProfile() }
+                val profileRequest = async { apiService.getMyPelanggan() }
+                val vehicleRequest = async { apiService.getMyKendaraan() }
+                val serviceRequest = async { apiService.getMyServis() }
+
+                val authResponse = authRequest.await()
+                val authBody = authResponse.body()
+                val authProfile = authBody?.data
+                if (!authResponse.isSuccessful || authBody?.success != true || authProfile == null) {
+                    profileRequest.cancel()
+                    vehicleRequest.cancel()
+                    serviceRequest.cancel()
+                    setError(authBody?.message ?: "Tidak dapat memverifikasi akun.")
+                    return@coroutineScope
+                }
+                if (!authProfile.role.equals("pelanggan", ignoreCase = true)) {
+                    profileRequest.cancel()
+                    vehicleRequest.cancel()
+                    serviceRequest.cancel()
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            profile = null,
+                            vehicles = emptyList(),
+                            serviceHistory = emptyList(),
+                            accessDenied = true
+                        )
+                    }
+                    return@coroutineScope
+                }
+
+                val profileResponse = profileRequest.await()
+                val profileBody = profileResponse.body()
+                val customerProfile = profileBody?.data
+                if (!profileResponse.isSuccessful || profileBody?.success != true || customerProfile == null) {
+                    vehicleRequest.cancel()
+                    serviceRequest.cancel()
+                    setError(profileBody?.message ?: "Profil pelanggan belum dapat dimuat.")
+                    return@coroutineScope
+                }
+
+                val vehicleResponse = vehicleRequest.await()
+                val vehicleBody = vehicleResponse.body()
+                if (!vehicleResponse.isSuccessful || vehicleBody?.success != true) {
+                    serviceRequest.cancel()
+                    setError(vehicleBody?.message ?: "Kendaraan belum dapat dimuat.")
+                    return@coroutineScope
+                }
+
+                val serviceResponse = serviceRequest.await()
+                val serviceBody = serviceResponse.body()
+                if (!serviceResponse.isSuccessful || serviceBody?.success != true) {
+                    setError(serviceBody?.message ?: "Riwayat servis belum dapat dimuat.")
+                    return@coroutineScope
+                }
+
                 _uiState.update {
                     it.copy(
                         isLoading = false,
-                        profile = null,
-                        vehicles = emptyList(),
-                        serviceHistory = emptyList(),
-                        accessDenied = true
+                        profile = customerProfile,
+                        vehicles = vehicleBody.data.orEmpty(),
+                        serviceHistory = serviceBody.data.orEmpty(),
+                        errorMessage = null,
+                        accessDenied = false
                     )
                 }
-                return
-            }
-
-            val profileResponse = apiService.getMyPelanggan()
-            val profileBody = profileResponse.body()
-            val customerProfile = profileBody?.data
-            if (!profileResponse.isSuccessful || profileBody?.success != true || customerProfile == null) {
-                setError(profileBody?.message ?: "Profil pelanggan belum dapat dimuat.")
-                return
-            }
-
-            val vehicleResponse = apiService.getMyKendaraan()
-            val vehicleBody = vehicleResponse.body()
-            if (!vehicleResponse.isSuccessful || vehicleBody?.success != true) {
-                setError(vehicleBody?.message ?: "Kendaraan belum dapat dimuat.")
-                return
-            }
-
-            val serviceResponse = apiService.getMyServis()
-            val serviceBody = serviceResponse.body()
-            if (!serviceResponse.isSuccessful || serviceBody?.success != true) {
-                setError(serviceBody?.message ?: "Riwayat servis belum dapat dimuat.")
-                return
-            }
-
-            _uiState.update {
-                it.copy(
-                    isLoading = false,
-                    profile = customerProfile,
-                    vehicles = vehicleBody.data.orEmpty(),
-                    serviceHistory = serviceBody.data.orEmpty(),
-                    errorMessage = null,
-                    accessDenied = false
-                )
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
