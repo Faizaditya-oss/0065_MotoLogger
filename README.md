@@ -245,9 +245,9 @@ Dashboard merupakan fondasi, bukan penyelesaian CRUDS. Status berikutnya adalah 
 ### 📅 Minggu 4 (Target) - Production Ready
 **Status: ⏳ BELUM MULAI**
 
-- [ ]
-- [ ] 
-- [ ] 
+- [x] Membuat ekspor nota pdf admin dan pelanggan
+- [x] Membuat kelola sparepart admin 
+- [x] Membuat Tampilan UI clean 
 
 
 ---
