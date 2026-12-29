@@ -60,7 +60,7 @@ private fun CustomerVehicleCard(vehicle: CustomerKendaraanDto) {
             vehicle.kmTerakhir?.let {
                 Text("Kilometer terakhir: $it km", style = MaterialTheme.typography.bodySmall)
             }
-            ServiceRecommendationContent(recommendService(vehicle.kmTerakhir, vehicle.tanggalServisTerakhir))
+            ServiceRecommendationContent(recommendService(vehicle.kmServisTerakhir, vehicle.tanggalServisTerakhir, vehicle.kmTerakhir))
         }
     }
 }
@@ -75,6 +75,16 @@ internal fun ServiceRecommendationContent(recommendation: ServiceRecommendation)
                 recommendation.targetDate?.let { Text("Target tanggal: " + it.format(dateFormat)) }
                 val kmFormat = NumberFormat.getIntegerInstance(Locale.forLanguageTag("id-ID"))
                 Text("Target kilometer: " + (recommendation.targetKm?.let { kmFormat.format(it) + " km" } ?: "Belum tersedia"))
+                Text(when (recommendation.kmDue) {
+                    true -> "Status kilometer: Target tercapai"
+                    false -> "Status kilometer: Belum mencapai target"
+                    null -> "Status kilometer: Belum dapat dihitung"
+                }, color = if (recommendation.kmDue == true) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurfaceVariant)
+                if (recommendation.kmDue == true || recommendation.dateStatus == ServiceDateStatus.DUE_TODAY ||
+                    recommendation.dateStatus == ServiceDateStatus.OVERDUE) {
+                    Text("Pengingat: Sudah waktunya servis", color = MaterialTheme.colorScheme.error)
+                }
                 Text(when (recommendation.dateStatus) {
                     ServiceDateStatus.UPCOMING -> "Status tanggal: Belum jatuh tempo"
                     ServiceDateStatus.DUE_TODAY -> "Status tanggal: Jatuh tempo hari ini"

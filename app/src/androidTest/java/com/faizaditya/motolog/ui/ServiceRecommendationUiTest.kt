@@ -14,11 +14,12 @@ class ServiceRecommendationUiTest {
     @get:Rule val compose = createComposeRule()
 
     @Test fun displaysOverdueRecommendation() {
-        val recommendation = recommendService(12_500, "2026-01-01", LocalDate.of(2026, 3, 3))
+        val recommendation = recommendService(12_500, "2026-01-01", 14_500, LocalDate.of(2026, 3, 3))
         compose.setContent { MaterialTheme { ServiceRecommendationContent(recommendation) } }
         compose.onNodeWithText("Rekomendasi servis berkala").assertIsDisplayed()
         compose.onNodeWithText("Target kilometer: 14.500 km").assertIsDisplayed()
         compose.onNodeWithText("Status tanggal: Terlewat").assertIsDisplayed()
+        compose.onNodeWithText("Status kilometer: Target tercapai").assertIsDisplayed()
     }
 
     @Test fun displaysMissingHistory() {

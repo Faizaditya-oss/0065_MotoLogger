@@ -147,7 +147,8 @@ data class CustomerKendaraanDto(
     @SerializedName("warna") val warna: String?,
     @SerializedName("km_terakhir") val kmTerakhir: Int? = null,
     @SerializedName("foto") val foto: String? = null,
-    @SerializedName("tanggal_servis_terakhir") val tanggalServisTerakhir: String? = null
+    @SerializedName("tanggal_servis_terakhir") val tanggalServisTerakhir: String? = null,
+    @SerializedName("km_servis_terakhir") val kmServisTerakhir: Int? = null
 )
 
 data class CustomerProfileDto(

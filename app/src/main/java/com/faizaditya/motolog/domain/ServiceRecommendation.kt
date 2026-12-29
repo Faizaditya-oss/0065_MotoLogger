@@ -6,12 +6,13 @@ import java.time.format.DateTimeParseException
 data class ServiceRecommendation(
     val targetKm: Long?,
     val targetDate: LocalDate?,
-    val dateStatus: ServiceDateStatus
+    val dateStatus: ServiceDateStatus,
+    val kmDue: Boolean? = null
 )
 
 enum class ServiceDateStatus { NO_HISTORY, UPCOMING, DUE_TODAY, OVERDUE }
 
-fun recommendService(lastKm: Int?, lastServiceDate: String?, today: LocalDate = LocalDate.now()): ServiceRecommendation {
+fun recommendService(serviceKm: Int?, lastServiceDate: String?, currentKm: Int? = null, today: LocalDate = LocalDate.now()): ServiceRecommendation {
     val date = try {
         lastServiceDate?.let { LocalDate.parse(it.take(10)) }
     } catch (_: DateTimeParseException) {
@@ -24,5 +25,7 @@ fun recommendService(lastKm: Int?, lastServiceDate: String?, today: LocalDate = 
         today == targetDate -> ServiceDateStatus.DUE_TODAY
         else -> ServiceDateStatus.UPCOMING
     }
-    return ServiceRecommendation(lastKm?.takeIf { it >= 0 }?.toLong()?.plus(2_000), targetDate, status)
+    val targetKm = serviceKm?.takeIf { it >= 0 }?.toLong()?.plus(2_000)
+    val kmDue = currentKm?.takeIf { it >= 0 }?.let { current -> targetKm?.let { current.toLong() >= it } }
+    return ServiceRecommendation(targetKm, targetDate, status, kmDue)
 }
