@@ -252,6 +252,11 @@ Dashboard merupakan fondasi, bukan penyelesaian CRUDS. Status berikutnya adalah 
 - [x] Menempatkan warna, tipografi, dan tema Compose pada paket `ui/theme`.
 - [x] Menggunakan tema aplikasi sebagai dasar tampilan layar dan komponen.
 
+#### Navigasi
+
+- [x] Menempatkan alur perpindahan layar pada `ui/navigation/AppNavGraph.kt`.
+- [ ] Periksa perpindahan dari layar awal ke formulir login dan registrasi saat pengujian perangkat.
+
 ### 📅 Minggu 2 (Target) - Testing & Documentation
 **Status: ⏳ SELESAI**
 
