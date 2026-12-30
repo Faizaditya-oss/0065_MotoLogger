@@ -272,6 +272,11 @@ Dashboard merupakan fondasi, bukan penyelesaian CRUDS. Status berikutnya adalah 
 - [x] Membaca `MOTOLOG_API_BASE_URL` dari `local.properties` di root proyek melalui konfigurasi Gradle.
 - [x] Menyediakan alamat bawaan emulator Android pada konfigurasi aplikasi. Sesuaikan alamat dengan jaringan perangkat sebelum membangun ulang.
 
+#### Formulir akun
+
+- [x] Menyediakan `LoginScreen.kt` dan `RegisterScreen.kt` beserta ViewModel pada paket `ui/screens/auth`.
+- [ ] Uji pengisian formulir, pesan hasil, dan perpindahan layar menggunakan akun uji.
+
 ### 📅 Minggu 2 (Target) - Testing & Documentation
 **Status: ⏳ SELESAI**
 
