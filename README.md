@@ -282,6 +282,21 @@ Dashboard merupakan fondasi, bukan penyelesaian CRUDS. Status berikutnya adalah 
 - [x] Menempatkan pengelolaan sesi lokal pada `data/local/TokenManager.kt`.
 - [ ] Uji keluar dari akun dan masuk kembali dengan akun berbeda untuk memastikan tampilan mengikuti akun aktif.
 
+#### Dashboard per peran
+
+- [x] Memisahkan layar Admin, Mekanik, dan Pelanggan pada paket `ui/screens/dashboard`.
+- [ ] Uji navigasi setiap peran dengan akun yang sesuai dan catat hasilnya pada pengujian integrasi.
+
+#### Verifikasi fondasi
+
+- [x] Menyediakan pengujian JVM dan pengujian Android pada direktori pengujian proyek.
+- [ ] Jalankan `.\gradlew.bat :app:testDebugUnitTest` untuk pengujian JVM.
+- [ ] Jalankan `.\gradlew.bat :app:assembleDebug` untuk membangun APK debug, lalu periksa aplikasi pada perangkat atau emulator.
+
+Hasil pengujian aktual dan kendala dicatat pada `PROGRESS.md`.
+
+---
+
 ### 📅 Minggu 2 (Target) - Testing & Documentation
 **Status: ⏳ SELESAI**
 
