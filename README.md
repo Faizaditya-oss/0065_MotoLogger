@@ -242,6 +242,11 @@ Dashboard merupakan fondasi, bukan penyelesaian CRUDS. Status berikutnya adalah 
 - [x] Menetapkan `minSdk` 26 dan `targetSdk` 35 pada modul aplikasi. Konfigurasi kompilasi menggunakan SDK 37.
 - [ ] Saat menyiapkan perangkat uji, pastikan versi Android memenuhi versi minimum dan SDK kompilasi terpasang di Android Studio.
 
+#### Titik masuk Android
+
+- [x] Mendaftarkan `MainActivity` sebagai aktivitas peluncur pada `app/src/main/AndroidManifest.xml`.
+- [x] Menggunakan `MainActivity.kt` untuk memulai antarmuka aplikasi.
+
 ### 📅 Minggu 2 (Target) - Testing & Documentation
 **Status: ⏳ SELESAI**
 
