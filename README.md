@@ -262,6 +262,11 @@ Dashboard merupakan fondasi, bukan penyelesaian CRUDS. Status berikutnya adalah 
 - [x] Menempatkan model respons API pada `data/remote/dto` dan model perhitungan aplikasi pada `domain`.
 - [ ] Saat menambah endpoint, cocokkan nama dan tipe bidang respons dengan model Kotlin.
 
+#### Integrasi API
+
+- [x] Mendefinisikan operasi API pada `data/remote/ApiService.kt` dan membuat klien melalui `RetrofitClient.kt`.
+- [ ] Untuk pengujian lokal, jalankan backend dan pastikan alamat API pada konfigurasi Gradle dapat dijangkau perangkat.
+
 ### 📅 Minggu 2 (Target) - Testing & Documentation
 **Status: ⏳ SELESAI**
 
