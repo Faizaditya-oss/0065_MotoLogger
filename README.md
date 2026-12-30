@@ -277,6 +277,11 @@ Dashboard merupakan fondasi, bukan penyelesaian CRUDS. Status berikutnya adalah 
 - [x] Menyediakan `LoginScreen.kt` dan `RegisterScreen.kt` beserta ViewModel pada paket `ui/screens/auth`.
 - [ ] Uji pengisian formulir, pesan hasil, dan perpindahan layar menggunakan akun uji.
 
+#### Sesi aplikasi
+
+- [x] Menempatkan pengelolaan sesi lokal pada `data/local/TokenManager.kt`.
+- [ ] Uji keluar dari akun dan masuk kembali dengan akun berbeda untuk memastikan tampilan mengikuti akun aktif.
+
 ### 📅 Minggu 2 (Target) - Testing & Documentation
 **Status: ⏳ SELESAI**
 
