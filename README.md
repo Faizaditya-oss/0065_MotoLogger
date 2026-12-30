@@ -257,6 +257,11 @@ Dashboard merupakan fondasi, bukan penyelesaian CRUDS. Status berikutnya adalah 
 - [x] Menempatkan alur perpindahan layar pada `ui/navigation/AppNavGraph.kt`.
 - [ ] Periksa perpindahan dari layar awal ke formulir login dan registrasi saat pengujian perangkat.
 
+#### Model data
+
+- [x] Menempatkan model respons API pada `data/remote/dto` dan model perhitungan aplikasi pada `domain`.
+- [ ] Saat menambah endpoint, cocokkan nama dan tipe bidang respons dengan model Kotlin.
+
 ### 📅 Minggu 2 (Target) - Testing & Documentation
 **Status: ⏳ SELESAI**
 
