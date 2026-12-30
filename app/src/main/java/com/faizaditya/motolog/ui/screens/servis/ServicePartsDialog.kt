@@ -73,6 +73,9 @@ fun ServicePartsDialog(
                             TextButton(onClick = { onQuantity(item.sparepartId, -1) }) { Text("−") }
                             Text("Jumlah " + item.quantity)
                             TextButton(onClick = { onQuantity(item.sparepartId, 1) }) { Text("+") }
+                            TextButton(enabled = !saving, onClick = { onQuantity(item.sparepartId, -item.quantity) }) {
+                                Text("Hapus item", color = MaterialTheme.colorScheme.error)
+                            }
                         }
                         OutlinedTextField(
                             value = item.priceText,
@@ -90,6 +93,7 @@ fun ServicePartsDialog(
                     Text("Biaya jasa: " + currency.format(laborCost ?: BigDecimal.ZERO))
                     Text("Subtotal sparepart: " + currency.format(subtotal))
                     Text("Total servis: " + currency.format((laborCost ?: BigDecimal.ZERO) + subtotal))
+                    Text("Perubahan stok dan total tersimpan setelah menekan Simpan pemakaian.", style = MaterialTheme.typography.bodySmall)
                     Text("Pilih sparepart", style = MaterialTheme.typography.titleSmall)
                     parts.forEach { part ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
