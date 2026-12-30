@@ -24,6 +24,6 @@ class ServiceRecommendationUiTest {
 
     @Test fun displaysMissingHistory() {
         compose.setContent { MaterialTheme { ServiceRecommendationContent(recommendService(null, null)) } }
-        compose.onNodeWithText("Belum ada servis selesai sebagai dasar rekomendasi.").assertIsDisplayed()
+        compose.onNodeWithText("Data dasar rekomendasi belum tersedia.").assertIsDisplayed()
     }
 }

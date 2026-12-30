@@ -60,7 +60,10 @@ private fun CustomerVehicleCard(vehicle: CustomerKendaraanDto) {
             vehicle.kmTerakhir?.let {
                 Text("Kilometer terakhir: $it km", style = MaterialTheme.typography.bodySmall)
             }
-            ServiceRecommendationContent(recommendService(vehicle.kmServisTerakhir, vehicle.tanggalServisTerakhir, vehicle.kmTerakhir))
+            ServiceRecommendationContent(recommendService(
+                vehicle.kmServisTerakhir, vehicle.tanggalServisTerakhir, vehicle.kmTerakhir,
+                initialKm = vehicle.kmAwalRekomendasi, initialDate = vehicle.tanggalAwalRekomendasi
+            ))
         }
     }
 }
@@ -69,8 +72,9 @@ private fun CustomerVehicleCard(vehicle: CustomerKendaraanDto) {
 internal fun ServiceRecommendationContent(recommendation: ServiceRecommendation) {
             Text("Rekomendasi servis berkala", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             if (recommendation.dateStatus == ServiceDateStatus.NO_HISTORY) {
-                Text("Belum ada servis selesai sebagai dasar rekomendasi.", style = MaterialTheme.typography.bodySmall)
+                Text("Data dasar rekomendasi belum tersedia.", style = MaterialTheme.typography.bodySmall)
             } else {
+                if (recommendation.isInitial) Text("Target awal kendaraan yang belum pernah servis.")
                 val dateFormat = DateTimeFormatter.ofPattern("d MMMM uuuu", Locale.forLanguageTag("id-ID"))
                 recommendation.targetDate?.let { Text("Target tanggal: " + it.format(dateFormat)) }
                 val kmFormat = NumberFormat.getIntegerInstance(Locale.forLanguageTag("id-ID"))
@@ -83,7 +87,10 @@ internal fun ServiceRecommendationContent(recommendation: ServiceRecommendation)
                     else MaterialTheme.colorScheme.onSurfaceVariant)
                 if (recommendation.kmDue == true || recommendation.dateStatus == ServiceDateStatus.DUE_TODAY ||
                     recommendation.dateStatus == ServiceDateStatus.OVERDUE) {
-                    Text("Pengingat: Sudah waktunya servis", color = MaterialTheme.colorScheme.error)
+                    Text("Waktunya servis berkala", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
+                } else if (recommendation.kmDue == false) {
+                    Text("Kondisi baik", color = MaterialTheme.colorScheme.primary)
+                    recommendation.remainingKm?.let { Text("Sisa jarak: " + kmFormat.format(it) + " km") }
                 }
                 Text(when (recommendation.dateStatus) {
                     ServiceDateStatus.UPCOMING -> "Status tanggal: Belum jatuh tempo"

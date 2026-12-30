@@ -41,4 +41,13 @@ class ServiceRecommendationTest {
         assertNull(recommendService(null, "2026-01-01", 12_000, date).kmDue)
         assertNull(recommendService(10_000, "2026-01-01", null, date).kmDue)
     }
+
+    @Test fun initialTargetRemainsFixedWhenCurrentMileageChanges() {
+        val result = recommendService(null, null, 12_000, date, 10_000, "2026-01-01")
+        assertEquals(12_000L, result.targetKm)
+        assertEquals(date.plusDays(60), result.targetDate)
+        assertEquals(true, result.kmDue)
+        assertEquals(0L, result.remainingKm)
+        assertEquals(true, result.isInitial)
+    }
 }
