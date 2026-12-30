@@ -173,7 +173,7 @@ Pembaruan: **15 Desember 2026**. Status membedakan kode yang sudah tersedia dari
 | 4 | 🔧 Work Order, Status & DetailServis (REQ-17–22) | 🟡 Admin dan Mekanik dapat mengubah status dan mengelola item sparepart beserta jumlah serta harga satuan transaksi. Backend menghitung ulang total dan menyesuaikan stok. Mekanik mencatat sparepart pada tugas yang sedang dikerjakan. | Verifikasi runtime status lintas peran, koreksi item dan harga, stok/total biaya, hapus, pencarian, serta filter status Admin. |
 | 5 | 🔩 CRUDS Sparepart (REQ-23–27) | 🟡 Layar Admin menyediakan daftar, form tambah/ubah, pencarian, stok masuk, hapus/nonaktif, serta indikator stok ≤ 5. | Uji integrasi API, validasi stok, dan relasi servis pada perangkat dan database. |
 | 6 | 👨‍🔧 CRUDS User / Mekanik (REQ-28–32) | 🟡 Layar Admin untuk daftar, pencarian, tambah, ubah, dan nonaktifkan akun staf sudah dibuat. | Uji tiap operasi, pilihan role Admin/Mekanik, penolakan akses role lain, serta perlindungan akun Admin aktif. |
-| 7 | 📄 Rekomendasi Servis & Nota PDF Lokal (REQ-33–35) | 🟡 REQ-34 dan REQ-35 tersedia. Nota disimpan di `Context.filesDir/invoices`, dikelompokkan menurut pelanggan, dan dapat dibaca melalui menu Nota PDF lokal. | Verifikasi ekspor dan pembacaan pada perangkat; buat pengingat +2.000 km/+60 hari. |
+| 7 | 📄 Rekomendasi Servis & Nota PDF Lokal (REQ-33–35) | 🟡 REQ-33 mengikuti Gambar 13 dengan target km servis terakhir + 2.000 atau target awal tersimpan, serta tanggal + 60 hari. REQ-34 dan REQ-35 tersedia. | Jalankan migrasi rekomendasi backend dan uji pengingat, ekspor, serta pembacaan pada perangkat. |
 | 8 | ✅ Verifikasi akhir SRS & dokumentasi | ⬜ Belum selesai. | Uji integrasi semua role di emulator dan API, uji skenario gagal/relasi, periksa tampilan/performa, dokumentasikan langkah menjalankan dan hasil uji. |
 
 ---
@@ -222,6 +222,15 @@ Pengerjaan diselesaikan per peran: tuntaskan seluruh fitur peran aktif sebelum b
 Dashboard merupakan fondasi, bukan penyelesaian CRUDS. Status berikutnya adalah menuntaskan modul Admin sesuai urutan di atas—terutama Kendaraan, Inventaris Sparepart, dan Work Order beserta verifikasi—lalu menyelesaikan alur Mekanik dan Pelanggan serta pengujian lintas role.
 
 ---
+
+### Minggu 1 - Fondasi Aplikasi Android
+
+**Status** Kode dasar tersedia. Daftar ini mencatat komponen yang ada di repositori saat ini. Pengujian pada perangkat tetap perlu dicatat terpisah.
+
+#### Struktur proyek
+
+- [x] Menyiapkan modul `app` untuk aplikasi Android dan direktori `app/src/main` untuk kode serta sumber daya.
+- [x] Memisahkan pengujian JVM di `app/src/test` dan pengujian perangkat di `app/src/androidTest`.
 
 ### 📅 Minggu 2 (Target) - Testing & Documentation
 **Status: ⏳ SELESAI**
