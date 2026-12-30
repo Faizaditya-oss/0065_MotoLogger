@@ -232,6 +232,11 @@ Dashboard merupakan fondasi, bukan penyelesaian CRUDS. Status berikutnya adalah 
 - [x] Menyiapkan modul `app` untuk aplikasi Android dan direktori `app/src/main` untuk kode serta sumber daya.
 - [x] Memisahkan pengujian JVM di `app/src/test` dan pengujian perangkat di `app/src/androidTest`.
 
+#### Konfigurasi Gradle
+
+- [x] Menggunakan Kotlin DSL pada `settings.gradle.kts` dan `app/build.gradle.kts`.
+- [x] Menyimpan versi dependensi dan plugin pada katalog `gradle/libs.versions.toml` agar konfigurasi modul konsisten.
+
 ### 📅 Minggu 2 (Target) - Testing & Documentation
 **Status: ⏳ SELESAI**
 
