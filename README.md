@@ -237,6 +237,11 @@ Dashboard merupakan fondasi, bukan penyelesaian CRUDS. Status berikutnya adalah 
 - [x] Menggunakan Kotlin DSL pada `settings.gradle.kts` dan `app/build.gradle.kts`.
 - [x] Menyimpan versi dependensi dan plugin pada katalog `gradle/libs.versions.toml` agar konfigurasi modul konsisten.
 
+#### Konfigurasi SDK
+
+- [x] Menetapkan `minSdk` 26 dan `targetSdk` 35 pada modul aplikasi. Konfigurasi kompilasi menggunakan SDK 37.
+- [ ] Saat menyiapkan perangkat uji, pastikan versi Android memenuhi versi minimum dan SDK kompilasi terpasang di Android Studio.
+
 ### 📅 Minggu 2 (Target) - Testing & Documentation
 **Status: ⏳ SELESAI**
 
