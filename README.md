@@ -247,6 +247,11 @@ Dashboard merupakan fondasi, bukan penyelesaian CRUDS. Status berikutnya adalah 
 - [x] Mendaftarkan `MainActivity` sebagai aktivitas peluncur pada `app/src/main/AndroidManifest.xml`.
 - [x] Menggunakan `MainActivity.kt` untuk memulai antarmuka aplikasi.
 
+#### Tema antarmuka
+
+- [x] Menempatkan warna, tipografi, dan tema Compose pada paket `ui/theme`.
+- [x] Menggunakan tema aplikasi sebagai dasar tampilan layar dan komponen.
+
 ### 📅 Minggu 2 (Target) - Testing & Documentation
 **Status: ⏳ SELESAI**
 
