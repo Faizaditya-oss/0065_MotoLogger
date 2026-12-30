@@ -267,6 +267,11 @@ Dashboard merupakan fondasi, bukan penyelesaian CRUDS. Status berikutnya adalah 
 - [x] Mendefinisikan operasi API pada `data/remote/ApiService.kt` dan membuat klien melalui `RetrofitClient.kt`.
 - [ ] Untuk pengujian lokal, jalankan backend dan pastikan alamat API pada konfigurasi Gradle dapat dijangkau perangkat.
 
+#### Konfigurasi alamat API
+
+- [x] Membaca `MOTOLOG_API_BASE_URL` dari `local.properties` di root proyek melalui konfigurasi Gradle.
+- [x] Menyediakan alamat bawaan emulator Android pada konfigurasi aplikasi. Sesuaikan alamat dengan jaringan perangkat sebelum membangun ulang.
+
 ### 📅 Minggu 2 (Target) - Testing & Documentation
 **Status: ⏳ SELESAI**
 
