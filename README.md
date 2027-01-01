@@ -223,7 +223,7 @@ Dashboard merupakan fondasi, bukan penyelesaian CRUDS. Status berikutnya adalah 
 
 ---
 
-### Minggu 1 - Fondasi Aplikasi Android
+### 📅 Minggu 1 - Advanced Features
 
 **Status** Kode dasar tersedia. Daftar ini mencatat komponen yang ada di repositori saat ini. Pengujian pada perangkat tetap perlu dicatat terpisah.
 
@@ -297,7 +297,7 @@ Hasil pengujian aktual dan kendala dicatat pada `PROGRESS.md`.
 
 ---
 
-### 📅 Minggu 2 (Target) - Testing & Documentation
+### 📅 Minggu 2 - Testing & Documentation
 **Status: ⏳ SELESAI**
 
 - [x] Verifikasi integrasi dan responsivitas dashboard
@@ -307,7 +307,7 @@ Hasil pengujian aktual dan kendala dicatat pada `PROGRESS.md`.
 
 ---
 
-### 📅 Minggu 3 (Target) - Advanced Features
+### 📅 Minggu 3 - Advanced Features
 **Status: ⏳ SELESAI**
 
 - [x] Membuat status dashboard admin dengan mekanik responsive 
@@ -316,7 +316,7 @@ Hasil pengujian aktual dan kendala dicatat pada `PROGRESS.md`.
 
 ---
 
-### 📅 Minggu 4 (Target) - Production Ready
+### 📅 Minggu 4 - Production Ready
 **Status: ⏳ BELUM MULAI**
 
 - [x] Membuat ekspor nota pdf admin dan pelanggan
