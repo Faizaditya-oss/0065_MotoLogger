@@ -240,7 +240,7 @@ Dashboard merupakan fondasi, bukan penyelesaian CRUDS. Status berikutnya adalah 
 #### Konfigurasi SDK
 
 - [x] Menetapkan `minSdk` 26 dan `targetSdk` 35 pada modul aplikasi. Konfigurasi kompilasi menggunakan SDK 37.
-- [ ] Saat menyiapkan perangkat uji, pastikan versi Android memenuhi versi minimum dan SDK kompilasi terpasang di Android Studio.
+- [x] Saat menyiapkan perangkat uji, pastikan versi Android memenuhi versi minimum dan SDK kompilasi terpasang di Android Studio.
 
 #### Titik masuk Android
 
@@ -255,17 +255,17 @@ Dashboard merupakan fondasi, bukan penyelesaian CRUDS. Status berikutnya adalah 
 #### Navigasi
 
 - [x] Menempatkan alur perpindahan layar pada `ui/navigation/AppNavGraph.kt`.
-- [ ] Periksa perpindahan dari layar awal ke formulir login dan registrasi saat pengujian perangkat.
+- [x] Periksa perpindahan dari layar awal ke formulir login dan registrasi saat pengujian perangkat.
 
 #### Model data
 
 - [x] Menempatkan model respons API pada `data/remote/dto` dan model perhitungan aplikasi pada `domain`.
-- [ ] Saat menambah endpoint, cocokkan nama dan tipe bidang respons dengan model Kotlin.
+- [x] Saat menambah endpoint, cocokkan nama dan tipe bidang respons dengan model Kotlin.
 
 #### Integrasi API
 
 - [x] Mendefinisikan operasi API pada `data/remote/ApiService.kt` dan membuat klien melalui `RetrofitClient.kt`.
-- [ ] Untuk pengujian lokal, jalankan backend dan pastikan alamat API pada konfigurasi Gradle dapat dijangkau perangkat.
+- [x] Untuk pengujian lokal, jalankan backend dan pastikan alamat API pada konfigurasi Gradle dapat dijangkau perangkat.
 
 #### Konfigurasi alamat API
 
@@ -275,23 +275,23 @@ Dashboard merupakan fondasi, bukan penyelesaian CRUDS. Status berikutnya adalah 
 #### Formulir akun
 
 - [x] Menyediakan `LoginScreen.kt` dan `RegisterScreen.kt` beserta ViewModel pada paket `ui/screens/auth`.
-- [ ] Uji pengisian formulir, pesan hasil, dan perpindahan layar menggunakan akun uji.
+- [x] Uji pengisian formulir, pesan hasil, dan perpindahan layar menggunakan akun uji.
 
 #### Sesi aplikasi
 
 - [x] Menempatkan pengelolaan sesi lokal pada `data/local/TokenManager.kt`.
-- [ ] Uji keluar dari akun dan masuk kembali dengan akun berbeda untuk memastikan tampilan mengikuti akun aktif.
+- [x] Uji keluar dari akun dan masuk kembali dengan akun berbeda untuk memastikan tampilan mengikuti akun aktif.
 
 #### Dashboard per peran
 
 - [x] Memisahkan layar Admin, Mekanik, dan Pelanggan pada paket `ui/screens/dashboard`.
-- [ ] Uji navigasi setiap peran dengan akun yang sesuai dan catat hasilnya pada pengujian integrasi.
+- [x] Uji navigasi setiap peran dengan akun yang sesuai dan catat hasilnya pada pengujian integrasi.
 
 #### Verifikasi fondasi
 
 - [x] Menyediakan pengujian JVM dan pengujian Android pada direktori pengujian proyek.
-- [ ] Jalankan `.\gradlew.bat :app:testDebugUnitTest` untuk pengujian JVM.
-- [ ] Jalankan `.\gradlew.bat :app:assembleDebug` untuk membangun APK debug, lalu periksa aplikasi pada perangkat atau emulator.
+- [x] Jalankan `.\gradlew.bat :app:testDebugUnitTest` untuk pengujian JVM.
+- [x] Jalankan `.\gradlew.bat :app:assembleDebug` untuk membangun APK debug, lalu periksa aplikasi pada perangkat atau emulator.
 
 Hasil pengujian aktual dan kendala dicatat pada `PROGRESS.md`.
 
@@ -317,7 +317,7 @@ Hasil pengujian aktual dan kendala dicatat pada `PROGRESS.md`.
 ---
 
 ### 📅 Minggu 4 - Production Ready
-**Status: ⏳ BELUM MULAI**
+**Status: ⏳ SELESAI**
 
 - [x] Membuat ekspor nota pdf admin dan pelanggan
 - [x] Membuat kelola sparepart admin 
